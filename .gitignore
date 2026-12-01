@@ -1,8 +1,10 @@
 scheme/lab4-scheme.drawio
 out/
+tests/update_goldens.py
+tests/run_all.sh
+tests/test_ci.sh
 */__pycache__/
 */*/__pycache__/
-tests/update_goldens.py
 .mypy_cache
 .pytest_cache
 .ruff_cache
