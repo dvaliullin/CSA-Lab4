@@ -16,6 +16,11 @@ from src.microcode import (
 logger = logging.getLogger("machine")
 
 
+def _to_signed32(value: int) -> int:
+    u = value & 0xFFFFFFFF
+    return u - 0x100000000 if u & 0x80000000 else u
+
+
 class MapROM:
     MAP_ADDR = "MAP_ADDR"
 
@@ -108,6 +113,23 @@ class ControlUnit:
         self.tick_count: int = 0
         self.instruction_count: int = 0
         self.halted: bool = False
+        self.addr_to_symbol: dict[int, str] = {}
+        self.library_ranges: list[tuple[int, int]] = []
+        self._lib_call_stack: list[str] = []
+        self._last_logged_state: tuple[object, ...] | None = None
+
+    def set_library_context(
+        self,
+        symbols: dict[str, int] | None = None,
+        library_ranges: list[tuple[int, int]] | None = None,
+    ) -> None:
+        if symbols:
+            self.addr_to_symbol = {addr: name for name, addr in symbols.items()}
+        if library_ranges is not None:
+            self.library_ranges = list(library_ranges)
+
+    def _is_library_addr(self, addr: int) -> bool:
+        return any(start <= addr < end for start, end in self.library_ranges)
 
     @property
     def MPC(self) -> int:
@@ -149,6 +171,14 @@ class ControlUnit:
             logger.info("output_buffer: %r", final_str)
             return
 
+        if self.mpc == 0x00 and not self._lib_call_stack and self._is_library_addr(self.dp.pc):
+            func_name = self.addr_to_symbol.get(self.dp.pc, f"sub_0x{self.dp.pc:04X}")
+            self._lib_call_stack.append(func_name)
+            r3_raw = self.dp.srf.read_port_1(3)
+            logger.debug("CALL:   %s(r3=%d / 0x%X)", func_name, _to_signed32(r3_raw), r3_raw)
+
+        was_in_lib = bool(self._lib_call_stack)
+
         # 2. Декодирование IR и выборка из SRF
         decoded = self.instruction_decoder.decode(self.dp.IR)
         self.dp.ir_imm = decoded.imm
@@ -173,7 +203,7 @@ class ControlUnit:
             if new_n is not None:
                 self.dp.flag_n = new_n
 
-        # 4. AR (для LVX/STVX: на vcnt==0 -> DATA_ADDR, иначе -> AR + 4 от AR_INC) и чтение памяти
+        # 4. AR и чтение памяти
         if mir.AR_EN:
             ar_sel = mir.AR_SEL
             if mir.VALU_OP in ("VLD", "VST"):
@@ -185,7 +215,7 @@ class ControlUnit:
             if mir.IR_EN:
                 self.dp.IR = self.dp.rdata
 
-        # 5. Vector DataPath (VALU / Splitter / Packer) и запись памяти
+        # 5. Vector DataPath и запись памяти
         if mir.VALU_OP in ("VADD", "VSUB", "VMUL", "VDIV", "VCMP"):
             v1 = self.dp.vrf.read_port_1(decoded.vs1)
             v2 = self.dp.vrf.read_port_2(decoded.vs2)
@@ -236,28 +266,53 @@ class ControlUnit:
         if mir.PC_EN:
             self.dp.PC = self.dp.select_pc_in(mir.PC_SEL)
 
+        if self._lib_call_stack and mir.PC_EN:
+            if decoded.opcode == Opcode.BL:
+                nested_name = self.addr_to_symbol.get(self.dp.pc, f"sub_0x{self.dp.pc:04X}")
+                self._lib_call_stack.append(nested_name)
+            elif decoded.opcode == Opcode.BLR:
+                finished = self._lib_call_stack.pop()
+                if not self._lib_call_stack:
+                    r3_raw = self.dp.srf.read_port_1(3)
+                    logger.debug("RETURN: %s -> r3=%d (0x%X)", finished, _to_signed32(r3_raw), r3_raw)
+
         # 7. Логирование состояния
         log_decoded = self.instruction_decoder.decode(self.dp.IR) if mir.IR_EN else decoded
-        non_zero_regs = " ".join(f"r{idx}={val:X}" for idx, val in enumerate(self.dp.srf.get_all()) if val != 0)
-        non_zero_vecs = " ".join(
-            f"v{idx}=[{' '.join(f'{lane:X}' for lane in vec)}]"
-            for idx, vec in enumerate(self.dp.vrf.get_all())
-            if any(lane != 0 for lane in vec)
-        )
-        logger.debug(
-            "TICK: %4d MPC: %02X PC: %08X IR: %08X AR: %08X LR: %08X %-10s Z: %d N: %d R: {%s} V: {%s}",
-            self.tick_count,
-            self.mpc,
-            self.dp.pc,
-            self.dp.ir,
-            self.dp.ar,
-            self.dp.lr,
-            f"[{log_decoded.opcode.name}]",
-            self.dp.flag_z,
-            self.dp.flag_n,
-            non_zero_regs,
-            non_zero_vecs,
-        )
+        if not was_in_lib and not self._lib_call_stack:
+            regs_all = self.dp.srf.get_all()
+            vecs_all = self.dp.vrf.get_all()
+            state_key = (
+                self.dp.pc,
+                self.dp.ir,
+                self.dp.ar,
+                self.dp.lr,
+                self.dp.flag_z,
+                self.dp.flag_n,
+                tuple(regs_all),
+                tuple(tuple(vec) for vec in vecs_all),
+            )
+            if state_key != self._last_logged_state:
+                self._last_logged_state = state_key
+                non_zero_regs = " ".join(f"r{idx}={val:X}" for idx, val in enumerate(regs_all) if val != 0)
+                non_zero_vecs = " ".join(
+                    f"v{idx}=[{' '.join(f'{lane:X}' for lane in vec)}]"
+                    for idx, vec in enumerate(vecs_all)
+                    if any(lane != 0 for lane in vec)
+                )
+                logger.debug(
+                    "TICK: %4d MPC: %02X PC: %08X IR: %08X AR: %08X LR: %08X %-10s Z: %d N: %d R: {%s} V: {%s}",
+                    self.tick_count,
+                    self.mpc,
+                    self.dp.pc,
+                    self.dp.ir,
+                    self.dp.ar,
+                    self.dp.lr,
+                    f"[{log_decoded.opcode.name}]",
+                    self.dp.flag_z,
+                    self.dp.flag_n,
+                    non_zero_regs,
+                    non_zero_vecs,
+                )
 
         # 8. Выбор следующего адреса микропрограммы (MUX_MPC)
         mapped = self.map_rom.lookup(log_decoded.opcode)

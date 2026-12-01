@@ -19,6 +19,68 @@ __all__ = [
 ]
 
 
+def _decode_pstr(raw_content: str, mnemonic: str) -> str:
+    raw_str = raw_content.strip()
+    if raw_str.lower().startswith(mnemonic):
+        raw_str = raw_str[len(mnemonic) :].strip()
+    raw_str = raw_str.strip('"')
+    try:
+        return bytes(raw_str, "utf-8").decode("unicode_escape")
+    except (UnicodeDecodeError, ValueError):
+        return raw_str
+
+
+def _assign_section_offsets(items: list[SectionItem], section: str, module: ObjectModule) -> None:
+    current_offset = 0
+    for idx, it in enumerate(items):
+        next_mnemonic = it.mnemonic
+        if not next_mnemonic:
+            for next_it in items[idx + 1 :]:
+                if next_it.mnemonic:
+                    next_mnemonic = next_it.mnemonic
+                    break
+        if next_mnemonic == ".word":
+            current_offset = (current_offset + 3) & ~3
+
+        if it.label:
+            module.symbols[it.label] = current_offset
+            module.symbol_sections[it.label] = section
+
+        if it.mnemonic == ".word":
+            cnt = len(" ".join(it.args).replace(",", " ").split())
+            current_offset += 4 * cnt
+        elif it.mnemonic == ".byte":
+            cnt = len(" ".join(it.args).replace(",", " ").split())
+            current_offset += cnt
+        elif it.mnemonic in (".pstr", ".string"):
+            pstr_content = _decode_pstr(it.raw_content, it.mnemonic)
+            current_offset += 1 + len(pstr_content)
+        elif it.mnemonic:
+            current_offset += 4
+
+
+def _emit_section_items(items: list[SectionItem], buf: bytearray, module: ObjectModule) -> None:
+    for it in items:
+        if it.mnemonic == ".word":
+            while len(buf) % 4 != 0:
+                buf.append(0)
+            for val_s in " ".join(it.args).replace(",", " ").split():
+                val = int(val_s.strip(), 0)
+                buf.extend((val & 0xFFFFFFFF).to_bytes(4, "little", signed=False))
+        elif it.mnemonic == ".byte":
+            for val_s in " ".join(it.args).replace(",", " ").split():
+                val = int(val_s.strip(), 0)
+                buf.extend((val & 0xFF).to_bytes(1, "little", signed=False))
+        elif it.mnemonic in (".pstr", ".string"):
+            pstr_content = _decode_pstr(it.raw_content, it.mnemonic)
+            buf.append(len(pstr_content) & 0xFF)
+            buf.extend(pstr_content.encode("ascii"))
+        elif it.mnemonic:
+            offset = module.symbols.get(it.label, 0) if it.label else len(buf)
+            word = InstructionEncoder.encode(it.mnemonic, it.args, offset, module)
+            buf.extend(word.to_bytes(4, "little", signed=False))
+
+
 class Assembler:
     def __init__(self, filename: str, source_code: str) -> None:
         self.filename = filename
@@ -89,68 +151,12 @@ class Assembler:
 
         text_items = [it for it in collected_items if it.section == ".text"]
         data_items = [it for it in collected_items if it.section == ".data"]
-        ordered_items = text_items + data_items
 
-        current_offset = 0
-        for idx, it in enumerate(ordered_items):
-            next_mnemonic = it.mnemonic
-            if not next_mnemonic:
-                for next_it in ordered_items[idx + 1 :]:
-                    if next_it.mnemonic:
-                        next_mnemonic = next_it.mnemonic
-                        break
-            if next_mnemonic == ".word":
-                current_offset = (current_offset + 3) & ~3
+        _assign_section_offsets(text_items, ".text", module)
+        _assign_section_offsets(data_items, ".data", module)
 
-            if it.label:
-                module.symbols[it.label] = current_offset
-
-            if it.mnemonic in (".word", ".byte", ".pstr", ".string"):
-                if it.mnemonic == ".word":
-                    cnt = len(" ".join(it.args).replace(",", " ").split())
-                    current_offset += 4 * cnt
-                elif it.mnemonic == ".byte":
-                    cnt = len(" ".join(it.args).replace(",", " ").split())
-                    current_offset += cnt
-                elif it.mnemonic in (".pstr", ".string"):
-                    raw_str = it.raw_content.strip()
-                    if raw_str.lower().startswith(it.mnemonic):
-                        raw_str = raw_str[len(it.mnemonic) :].strip()
-                    raw_str = raw_str.strip('"')
-                    try:
-                        pstr_content = bytes(raw_str, "utf-8").decode("unicode_escape")
-                    except (UnicodeDecodeError, ValueError):
-                        pstr_content = raw_str
-                    current_offset += 1 + len(pstr_content)
-            elif it.mnemonic:
-                current_offset += 4
-
-        for it in ordered_items:
-            if it.mnemonic == ".word":
-                while len(module.code_bytes) % 4 != 0:
-                    module.code_bytes.append(0)
-                for val_s in " ".join(it.args).replace(",", " ").split():
-                    val = int(val_s.strip(), 0)
-                    module.code_bytes.extend((val & 0xFFFFFFFF).to_bytes(4, "little", signed=False))
-            elif it.mnemonic == ".byte":
-                for val_s in " ".join(it.args).replace(",", " ").split():
-                    val = int(val_s.strip(), 0)
-                    module.code_bytes.extend((val & 0xFF).to_bytes(1, "little", signed=False))
-            elif it.mnemonic in (".pstr", ".string"):
-                raw_str = it.raw_content.strip()
-                if raw_str.lower().startswith(it.mnemonic):
-                    raw_str = raw_str[len(it.mnemonic) :].strip()
-                raw_str = raw_str.strip('"')
-                try:
-                    pstr_content = bytes(raw_str, "utf-8").decode("unicode_escape")
-                except (UnicodeDecodeError, ValueError):
-                    pstr_content = raw_str
-                module.code_bytes.append(len(pstr_content) & 0xFF)
-                module.code_bytes.extend(pstr_content.encode("ascii"))
-            elif it.mnemonic:
-                offset = module.symbols.get(it.label, 0) if it.label else len(module.code_bytes)
-                word = InstructionEncoder.encode(it.mnemonic, it.args, offset, module)
-                module.code_bytes.extend(word.to_bytes(4, "little", signed=False))
+        _emit_section_items(text_items, module.text_bytes, module)
+        _emit_section_items(data_items, module.data_bytes, module)
 
         return module
 

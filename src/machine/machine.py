@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+import re
 import sys
 from pathlib import Path
 
@@ -21,13 +22,136 @@ __all__ = [
     "ScalarRegisterFile",
     "VectorALU",
     "VectorRegisterFile",
+    "collapse_loops",
     "main",
     "run_simulation",
 ]
 
+_TICK_RE = re.compile(r"TICK:\s+\d+\s+MPC:\s+([0-9A-Fa-f]+)\s+PC:\s+([0-9A-Fa-f]+)")
+_TICK_STATE_RE = re.compile(r"TICK:\s+\d+\s+MPC:\s+[0-9A-Fa-f]+\s+(PC:\s+[0-9A-Fa-f]+.*)$")
+
+
+def deduplicate_unchanged_ticks(lines: list[str]) -> list[str]:
+    result: list[str] = []
+    prev_state: str | None = None
+    for line in lines:
+        match = _TICK_STATE_RE.search(line)
+        if not match:
+            result.append(line)
+            continue
+        state = match.group(1)
+        if state == prev_state:
+            continue
+        prev_state = state
+        result.append(line)
+    return result
+
+
+def _chunk_has_io(chunk_lines: list[str]) -> bool:
+    return any(marker in ln for ln in chunk_lines for marker in ("INPUT:", "OUTPUT:", "CALL:", "RETURN:"))
+
+
+def _collapse_chunks(
+    chunks: list[tuple[str, list[str]]],
+    min_loop_len: int = 2,
+    max_loop_len: int = 300,
+    min_reps: int = 3,
+) -> list[str]:
+    pcs = [pc for pc, _ in chunks]
+    out: list[str] = []
+    i = 0
+    n = len(chunks)
+
+    while i < n:
+        if not pcs[i]:
+            out.extend(chunks[i][1])
+            i += 1
+            continue
+
+        matched_len = 0
+        max_l = min(max_loop_len, (n - i) // min_reps)
+        for length in range(min_loop_len, max_l + 1):
+            window = pcs[i : i + length]
+            if not all(window):
+                continue
+            if all(
+                pcs[i + r * length : i + (r + 1) * length] == window
+                and not any(_chunk_has_io(lines) for _, lines in chunks[i + r * length : i + (r + 1) * length])
+                for r in range(min_reps)
+            ):
+                matched_len = length
+                break
+
+        if matched_len > 0:
+            pattern = pcs[i : i + matched_len]
+            reps = min_reps
+            while (
+                i + (reps + 1) * matched_len <= n
+                and pcs[i + reps * matched_len : i + (reps + 1) * matched_len] == pattern
+                and not any(
+                    _chunk_has_io(lines) for _, lines in chunks[i + reps * matched_len : i + (reps + 1) * matched_len]
+                )
+            ):
+                reps += 1
+
+            out.extend(_collapse_chunks(chunks[i : i + matched_len], min_loop_len, max_loop_len, min_reps))
+            omitted_lines = sum(len(lines) for _, lines in chunks[i + matched_len : i + reps * matched_len])
+            out.append(
+                f"... [loop of {matched_len} instructions repeated {reps - 1} more times "
+                f"({omitted_lines} log lines omitted)] ..."
+            )
+            i += reps * matched_len
+        else:
+            out.extend(chunks[i][1])
+            i += 1
+
+    return out
+
+
+def collapse_loops(log_text: str) -> str:
+    normalized = log_text.replace("\r\n", "\n").replace("\r", "\n").strip()
+    if not normalized:
+        return ""
+
+    lines = deduplicate_unchanged_ticks(normalized.splitlines())
+    chunks: list[tuple[str, list[str]]] = []
+    current_pc = ""
+    current_lines: list[str] = []
+
+    for line in lines:
+        match = _TICK_RE.search(line)
+        if match:
+            mpc_hex, pc_hex = match.groups()
+            if int(mpc_hex, 16) == 0:
+                if current_lines:
+                    chunks.append((current_pc, current_lines))
+                current_pc = pc_hex
+                current_lines = [line]
+                continue
+        elif "HALT:" in line:
+            if current_lines:
+                chunks.append((current_pc, current_lines))
+            chunks.append(("", [line]))
+            current_pc = ""
+            current_lines = []
+            continue
+
+        current_lines.append(line)
+
+    if current_lines:
+        chunks.append((current_pc, current_lines))
+
+    collapsed = _collapse_chunks(chunks)
+    return "\n".join(collapsed) + "\n"
+
 
 def run_simulation(
-    code_image: bytes | bytearray, start_pc: int = 0x0000, stdin_text: str = "", limit: int = 100000
+    code_image: bytes | bytearray,
+    start_pc: int = 0x0000,
+    stdin_text: str = "",
+    limit: int = 100000,
+    symbols: dict[str, int] | None = None,
+    library_ranges: list[tuple[int, int]] | None = None,
 ) -> tuple[str, int, int]:
     dp = DataPath()
     dp.mem.raw_mem[0 : len(code_image)] = code_image
@@ -36,11 +160,46 @@ def run_simulation(
         dp.mem.io_input_buffer = [ord(c) for c in stdin_text]
 
     cu = ControlUnit(dp)
+    if symbols or library_ranges:
+        cu.set_library_context(symbols, library_ranges)
+
     while not cu.halted and cu.tick_count < limit:
         cu.step()
 
     output = "".join(chr(b) for b in dp.mem.io_output_buffer)
     return output, cu.instruction_count, cu.tick_count
+
+
+def _load_dump_context(bin_path: Path) -> tuple[dict[str, int], list[tuple[int, int]]]:
+    dump_path = bin_path.with_suffix(".dump")
+    if not dump_path.is_file():
+        return {}, []
+
+    symbols: dict[str, int] = {}
+    library_ranges: list[tuple[int, int]] = []
+    in_sym_table = False
+
+    for line in dump_path.read_text(encoding="utf-8").splitlines():
+        if line.startswith("Library .text ranges:"):
+            raw = line.partition(":")[2].strip()
+            if raw != "none":
+                for part in raw.split(","):
+                    start_s, _, end_s = part.strip().partition("..")
+                    if start_s and end_s:
+                        library_ranges.append((int(start_s, 0), int(end_s, 0)))
+            continue
+        if line.strip() == "Symbol Table:":
+            in_sym_table = True
+            continue
+        if in_sym_table:
+            if not line.strip() or line.startswith("Disassembly Listing"):
+                break
+            name_part, _, rest = line.partition(":")
+            addr_token = rest.strip().split()[0] if rest.strip() else ""
+            if name_part.strip() and addr_token:
+                symbols[name_part.strip()] = int(addr_token, 0)
+
+    return symbols, library_ranges
 
 
 def setup_logger(log_dest: str | None, debug: bool) -> logging.Handler | None:
@@ -120,11 +279,8 @@ def main(argv: list[str] | None = None) -> None:
         with open(inp_path, "r", encoding="utf-8") as f_in:
             stdin_text = f_in.read()
 
-    log_dest = args.log_dest
-    if log_dest and log_dest != "-" and not Path(log_dest).is_absolute():
-        log_dest = str(bin_path.parent / log_dest)
-
-    handler = setup_logger(log_dest, args.debug)
+    handler = setup_logger(args.log_dest, args.debug)
+    symbols, library_ranges = _load_dump_context(bin_path)
 
     try:
         output_str, instr_cnt, ticks_cnt = run_simulation(
@@ -132,10 +288,17 @@ def main(argv: list[str] | None = None) -> None:
             start_pc=detect_entry(bin_data),
             stdin_text=stdin_text,
             limit=args.limit,
+            symbols=symbols,
+            library_ranges=library_ranges,
         )
     finally:
         if handler:
             logging.getLogger("machine").removeHandler(handler)
+            handler.close()
+
+    if isinstance(handler, logging.FileHandler):
+        log_path = Path(handler.baseFilename)
+        log_path.write_text(collapse_loops(log_path.read_text(encoding="utf-8")), encoding="utf-8")
 
     print(output_str, end="" if output_str.endswith("\n") else "\n")
     print(f"Instructions executed: {instr_cnt}")

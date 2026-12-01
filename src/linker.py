@@ -16,34 +16,77 @@ class Linker:
             key=lambda m: 0 if m.base_org is not None else (0 if "_start" in m.symbols else 1),
         )
         self.default_base = default_base
+        self.base_addr: int = default_base
+        self.end_addr: int = default_base
+        self.library_ranges: list[tuple[int, int]] = []
 
     def link(self) -> tuple[SparseMemory, dict[str, int], list[str]]:
         global_symbols: dict[str, int] = {}
-        module_bases: list[int] = []
+        text_bases: list[int] = []
+        data_bases: list[int] = []
+        module_abs_symbols: list[dict[str, int]] = []
 
+        # 1. Размещаем сначала все .text секции всех модулей
         current_addr = self.default_base
         for mod in self.modules:
             if mod.base_org is not None:
                 current_addr = mod.base_org
-            module_bases.append(current_addr)
-            for gsym in mod.globals:
-                if gsym in mod.symbols:
-                    global_symbols[gsym] = current_addr + mod.symbols[gsym]
-            current_addr += len(mod.code_bytes)
             current_addr = (current_addr + 3) & ~3
+            text_bases.append(current_addr)
+            current_addr += len(mod.text_bytes)
+            current_addr = (current_addr + 3) & ~3
+
+        entry_idx = next((idx for idx, mod in enumerate(self.modules) if "_start" in mod.symbols), 0)
+        self.library_ranges = [
+            (text_bases[idx], text_bases[idx] + len(mod.text_bytes))
+            for idx, mod in enumerate(self.modules)
+            if idx != entry_idx and mod.text_bytes
+        ]
+
+        # 2. Размещаем все .data секции следом за всеми .text секциями
+        for mod in self.modules:
+            current_addr = (current_addr + 3) & ~3
+            data_bases.append(current_addr)
+            current_addr += len(mod.data_bytes)
+            current_addr = (current_addr + 3) & ~3
+
+        self.base_addr = text_bases[0] if text_bases else self.default_base
+        self.end_addr = current_addr
+
+        # 3. Вычисляем абсолютные адреса символов и собираем глобальные символы
+        for idx, mod in enumerate(self.modules):
+            mod_abs: dict[str, int] = {}
+            for sym, off in mod.symbols.items():
+                sec = mod.symbol_sections.get(sym, ".text")
+                sec_base = data_bases[idx] if sec == ".data" else text_bases[idx]
+                mod_abs[sym] = sec_base + off
+            module_abs_symbols.append(mod_abs)
+
+            for gsym in mod.globals:
+                if gsym in mod_abs:
+                    global_symbols[gsym] = mod_abs[gsym]
 
         image = SparseMemory(MEM_SIZE)
         listing_lines: list[str] = []
 
+        # 4. Загружаем .text и .data в память
         for idx, mod in enumerate(self.modules):
-            base = module_bases[idx]
-            image[base : base + len(mod.code_bytes)] = mod.code_bytes
+            if mod.text_bytes:
+                t_base = text_bases[idx]
+                image[t_base : t_base + len(mod.text_bytes)] = mod.text_bytes
+            if mod.data_bytes:
+                d_base = data_bases[idx]
+                image[d_base : d_base + len(mod.data_bytes)] = mod.data_bytes
+
+        # 5. Применяем релокации и формируем листинг для .text
+        for idx, mod in enumerate(self.modules):
+            t_base = text_bases[idx]
+            mod_abs = module_abs_symbols[idx]
 
             for reloc in mod.relocations:
-                patch_addr = base + reloc.offset
-                target_addr = 0
-                if reloc.symbol in mod.symbols:
-                    target_addr = base + mod.symbols[reloc.symbol]
+                patch_addr = t_base + reloc.offset
+                if reloc.symbol in mod_abs:
+                    target_addr = mod_abs[reloc.symbol]
                 elif reloc.symbol in global_symbols:
                     target_addr = global_symbols[reloc.symbol]
                 else:
@@ -67,11 +110,20 @@ class Linker:
 
                 image[patch_addr : patch_addr + 4] = word.to_bytes(4, "little")
 
-            for offset in range(0, len(mod.code_bytes), 4):
-                addr = base + offset
+            for offset in range(0, len(mod.text_bytes), 4):
+                addr = t_base + offset
                 word = int.from_bytes(image[addr : addr + 4], "little")
                 decoded = decode_instruction(word)
                 listing_lines.append(f"{addr:04X} - {word:08X} - {decoded.opcode.name}")
+
+        # 6. Листинг для секций .data
+        for idx, mod in enumerate(self.modules):
+            d_base = data_bases[idx]
+            padded_len = (len(mod.data_bytes) + 3) & ~3
+            for offset in range(0, padded_len, 4):
+                addr = d_base + offset
+                word = int.from_bytes(image[addr : addr + 4], "little")
+                listing_lines.append(f"{addr:04X} - {word:08X} - .DATA")
 
         return image, global_symbols, listing_lines
 
@@ -96,24 +148,23 @@ def main(argv: list[str] | None = None) -> None:
         print(f"Linker Error: {exc}", file=sys.stderr)
         sys.exit(1)
 
-    base_addr = linker.modules[0].base_org if linker.modules[0].base_org is not None else DEFAULT_BASE
-    current_addr = base_addr
-    end_addr = base_addr
-    for module in linker.modules:
-        if module.base_org is not None:
-            current_addr = module.base_org
-        current_addr += len(module.code_bytes)
-        current_addr = (current_addr + 3) & ~3
-        end_addr = max(end_addr, current_addr)
+    base_addr = linker.base_addr
+    end_addr = linker.end_addr
 
     output_path = Path(args.output)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_bytes(bytes(image[:end_addr]))
 
+    ranges_str = (
+        ", ".join(f"0x{start:04X}..0x{end:04X}" for start, end in linker.library_ranges)
+        if linker.library_ranges
+        else "none"
+    )
     dump_path = output_path.with_suffix(".dump")
     dump_lines = [
         f"Memory Dump for {output_path.name}",
         f"Base address: 0x{base_addr:04X}, End address: 0x{end_addr:04X}, Size: {end_addr} bytes",
+        f"Library .text ranges: {ranges_str}",
         "",
         "Symbol Table:",
     ]

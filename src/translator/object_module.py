@@ -25,18 +25,26 @@ class SectionItem:
 @dataclass
 class ObjectModule:
     name: str
-    code_bytes: bytearray = field(default_factory=bytearray)
+    text_bytes: bytearray = field(default_factory=bytearray)
+    data_bytes: bytearray = field(default_factory=bytearray)
     symbols: dict[str, int] = field(default_factory=dict)
+    symbol_sections: dict[str, str] = field(default_factory=dict)
     globals: list[str] = field(default_factory=list)
     externs: list[str] = field(default_factory=list)
     relocations: list[RelocationEntry] = field(default_factory=list)
     base_org: int | None = None
 
+    @property
+    def code_bytes(self) -> bytearray:
+        return self.text_bytes + self.data_bytes
+
     def to_dict(self) -> dict[str, Any]:
         return {
             "name": self.name,
-            "code_bytes": self.code_bytes.hex(),
+            "text_bytes": self.text_bytes.hex(),
+            "data_bytes": self.data_bytes.hex(),
             "symbols": self.symbols,
+            "symbol_sections": self.symbol_sections,
             "globals": self.globals,
             "externs": self.externs,
             "relocations": [
@@ -48,10 +56,19 @@ class ObjectModule:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> ObjectModule:
+        symbols = {str(key): int(value) for key, value in dict(data["symbols"]).items()}
+        raw_sections = data.get("symbol_sections")
+        symbol_sections = (
+            {str(key): str(value) for key, value in dict(raw_sections).items()}
+            if raw_sections is not None
+            else dict.fromkeys(symbols, ".text")
+        )
         return cls(
             name=str(data["name"]),
-            code_bytes=bytearray.fromhex(str(data["code_bytes"])),
-            symbols={str(key): int(value) for key, value in dict(data["symbols"]).items()},
+            text_bytes=bytearray.fromhex(str(data.get("text_bytes", data.get("code_bytes", "")))),
+            data_bytes=bytearray.fromhex(str(data.get("data_bytes", ""))),
+            symbols=symbols,
+            symbol_sections=symbol_sections,
             globals=[str(value) for value in data["globals"]],
             externs=[str(value) for value in data["externs"]],
             relocations=[
