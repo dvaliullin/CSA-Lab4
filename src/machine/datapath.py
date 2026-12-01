@@ -38,16 +38,12 @@ class ARIncrementer:
 
 
 class Splitter:
-    """Блок Splitter (stvx) на схеме Vector DataPath."""
-
     @staticmethod
     def split(vrs1: list[int], word_sel: int) -> int:
         return vrs1[word_sel & 0x03] & 0xFFFFFFFF
 
 
 class Packer:
-    """Блок Packer (lvx) на схеме Vector DataPath."""
-
     def __init__(self) -> None:
         self._buffer: list[int] = [0, 0, 0, 0]
 
