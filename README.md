@@ -203,23 +203,17 @@
 
 ## Схема процессора и Control Unit
 
-### Flow Control
-![Flow Control](scheme/flow_control.png)
-
-### Scalar DataPath
-![Scalar DataPath](scheme/scalar_datapath.png)
-
-### Vector DataPath
-![Vector DataPath](scheme/vector_datapath.png)
-
-### Scalar Register File
-![Scalar Register File](scheme/scalar_rf.png)
-
-### Vector Register File
-![Vector Register File](scheme/vector_rf.png)
+### DataPath
+![DataPath](scheme/datapath.png)
 
 ### Control Unit
 ![Control Unit](scheme/control_unit.png)
+
+### Scalar Register File
+![SRF](scheme/scalar_rf.png)
+
+### Vector Register File
+![VRF](scheme/vector_rf.png)
 
 ### Узлы и имена сигналов по схемам:
 * **Flow Control:** `PC` (`PC_EN`, `PC_OUT`), `PC_INC (+4)`, `MUX_PC` (`PC_SEL`), `LR` (`LR_EN`, `RS1`, `RET_ADDR`, `blr Target`), `MUX_LR` (`LR_SEL`), `AR` (`AR_EN`, `MEM_ADDR`), `AR_INC (+4)` (`AR + 4`), `MUX_AR` (`AR_SEL`), `IR` (`IR_EN`, `SR_ADDR`, `VR_ADDR`, `IR_IMM`, `Opcode`), `Flags (Z, N)` (`FLAGS_WE`, `CMP_RES`).
