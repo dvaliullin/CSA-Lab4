@@ -1,6 +1,6 @@
 scheme/lab4-scheme.drawio
+scheme/new_scheme.drawio
 out/
-tests/update_goldens.py
 tests/run_all.sh
 tests/test_ci.sh
 */__pycache__/
@@ -8,4 +8,5 @@ tests/test_ci.sh
 .mypy_cache
 .pytest_cache
 .ruff_cache
+.venv-wsl
 .vscode
