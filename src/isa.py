@@ -72,19 +72,6 @@ PPC_REGISTERS.update({"sp": 1})
 
 ALTIVEC_REGISTERS: dict[str, int] = {f"v{i}": i for i in range(32)}
 
-
-class DecodedInstruction(NamedTuple):
-    opcode: Opcode
-    rd: int
-    rs1: int
-    rs2: int
-    imm: int
-    cond: int
-    vd: int
-    vs1: int
-    vs2: int
-
-
 _JUMP_BRANCH_OPCODES = (
     Opcode.BEQ,
     Opcode.BNE,
@@ -95,6 +82,17 @@ _JUMP_BRANCH_OPCODES = (
     Opcode.B,
     Opcode.BL,
 )
+
+
+class DecodedInstruction(NamedTuple):
+    opcode: Opcode
+    rd: int
+    rs1: int
+    rs2: int
+    imm: int
+    vd: int
+    vs1: int
+    vs2: int
 
 
 def decode_instruction(word: int) -> DecodedInstruction:
@@ -116,4 +114,58 @@ def decode_instruction(word: int) -> DecodedInstruction:
     vs2 = (word >> 11) & 0x1F
 
     final_imm = (off26 << 2) if opcode in _JUMP_BRANCH_OPCODES else imm16
-    return DecodedInstruction(opcode, rd, rs1, rs2, final_imm, 0, vd, vs1, vs2)
+    return DecodedInstruction(opcode, rd, rs1, rs2, final_imm, vd, vs1, vs2)
+
+
+_R_ALU_OPCODES = (
+    Opcode.ADD,
+    Opcode.SUB,
+    Opcode.MULLW,
+    Opcode.DIVW,
+    Opcode.MODW,
+    Opcode.AND,
+    Opcode.OR,
+    Opcode.XOR,
+    Opcode.SLW,
+    Opcode.SRW,
+    Opcode.SRAW,
+)
+_I_HEX_OPCODES = (Opcode.ADDIS, Opcode.ANDI, Opcode.ORI)
+_I_DEC_OPCODES = (Opcode.ADDI, Opcode.SUBI, Opcode.SLWI, Opcode.SRWI, Opcode.SRAWI)
+_MEM_OPCODES = (Opcode.LWZ, Opcode.LBZ, Opcode.STW, Opcode.STB)
+_V_ALU_OPCODES = (Opcode.VADDUWM, Opcode.VSUBUWM, Opcode.VMULUWM, Opcode.VDIVUWM, Opcode.VCMPEQUW)
+_V_MEM_OPCODES = (Opcode.LVX, Opcode.STVX)
+
+
+def format_instruction(word: int, addr: int, symbols_by_addr: dict[int, str] | None = None) -> str:
+    d = decode_instruction(word)
+    op = d.opcode
+    name = op.name.lower()
+
+    if op in (Opcode.NOP, Opcode.TRAP, Opcode.BLR):
+        return name
+    if op in _R_ALU_OPCODES:
+        return f"{name} r{d.rd}, r{d.rs1}, r{d.rs2}"
+    if op in (Opcode.CMPW, Opcode.CMPLW):
+        return f"{name} r{d.rs1}, r{d.rs2}"
+    if op == Opcode.MFLR:
+        return f"mflr r{d.rd}"
+    if op == Opcode.MTLR:
+        return f"mtlr r{d.rs1}"
+    if op in _I_HEX_OPCODES:
+        return f"{name} r{d.rd}, r{d.rs1}, 0x{word & 0xFFFF:X}"
+    if op in _I_DEC_OPCODES:
+        return f"{name} r{d.rd}, r{d.rs1}, {d.imm}"
+    if op == Opcode.CMPWI:
+        return f"cmpwi r{d.rs1}, {d.imm}"
+    if op in _MEM_OPCODES:
+        return f"{name} r{d.rd}, {d.imm}(r{d.rs1})"
+    if op in _JUMP_BRANCH_OPCODES:
+        target = (addr + 4 + d.imm) & 0xFFFFFFFF
+        sym = symbols_by_addr.get(target) if symbols_by_addr else None
+        return f"{name} 0x{target:04X} <{sym}>" if sym else f"{name} 0x{target:04X}"
+    if op in _V_ALU_OPCODES:
+        return f"{name} v{d.vd}, v{d.vs1}, v{d.vs2}"
+    if op in _V_MEM_OPCODES:
+        return f"{name} v{d.vd}, {d.imm}(r{d.rs1})"
+    return name

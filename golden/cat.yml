@@ -27,16 +27,16 @@ in_stdin: |
 out_code: !!binary |
   //+AOAAAhED//6A4BAClQAAAZGD//wNQAgAAoAAAZYD7///DAAAA/A==
 out_code_hex: |
-  0000 - 3880FFFF - ADDIS
-  0004 - 40840000 - ADDI
-  0008 - 38A0FFFF - ADDIS
-  000C - 40A50004 - ADDI
-  0010 - 60640000 - LWZ
-  0014 - 5003FFFF - CMPWI
-  0018 - A0000002 - BEQ
-  001C - 80650000 - STW
-  0020 - C3FFFFFB - B
-  0024 - FC000000 - TRAP
+  0000 - 3880FFFF - addis r4, r0, 0xFFFF
+  0004 - 40840000 - addi r4, r4, 0
+  0008 - 38A0FFFF - addis r5, r0, 0xFFFF
+  000C - 40A50004 - addi r5, r5, 4
+  0010 - 60640000 - lwz r3, 0(r4)
+  0014 - 5003FFFF - cmpwi r3, -1
+  0018 - A0000002 - beq 0x0024 <exit>
+  001C - 80650000 - stw r3, 0(r5)
+  0020 - C3FFFFFB - b 0x0010 <loop>
+  0024 - FC000000 - trap
 out_stdout: |
   source LoC: 18 code instr: 10
   foo

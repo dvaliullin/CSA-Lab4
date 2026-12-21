@@ -309,197 +309,197 @@ out_code: !!binary |
   ///HBACBYAAAgWEIACFAAAAM7AAAAMgTV2hhdCBpcyB5b3VyIG5hbWU/CgdIZWxsbywgAiEKAAAA
   AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
 out_code_hex: |
-  0000 - 406002FC - ADDI
-  0004 - C4000009 - BL
-  0008 - 4060031C - ADDI
-  000C - C400005C - BL
-  0010 - 40600310 - ADDI
-  0014 - C4000005 - BL
-  0018 - 4060031C - ADDI
-  001C - C4000003 - BL
-  0020 - 40600318 - ADDI
-  0024 - C4000001 - BL
-  0028 - FC000000 - TRAP
-  002C - CD800000 - MFLR
-  0030 - 4021FFF4 - ADDI
-  0034 - 81810000 - STW
-  0038 - 80810004 - STW
-  003C - 80A10008 - STW
-  0040 - 64830000 - LBZ
-  0044 - 40A30001 - ADDI
-  0048 - 50040000 - CMPWI
-  004C - A0000005 - BEQ
-  0050 - 64650000 - LBZ
-  0054 - C4000009 - BL
-  0058 - 40A50001 - ADDI
-  005C - 44840001 - SUBI
-  0060 - C3FFFFF9 - B
-  0064 - 60A10008 - LWZ
-  0068 - 60810004 - LWZ
-  006C - 61810000 - LWZ
-  0070 - 4021000C - ADDI
-  0074 - EC0C0000 - MTLR
-  0078 - C8000000 - BLR
-  007C - 4021FFFC - ADDI
-  0080 - 80E10000 - STW
-  0084 - 38E0FFFF - ADDIS
-  0088 - 40E70004 - ADDI
-  008C - 80670000 - STW
-  0090 - 60E10000 - LWZ
-  0094 - 40210004 - ADDI
-  0098 - C8000000 - BLR
-  009C - CD800000 - MFLR
-  00A0 - 4021FFD8 - ADDI
-  00A4 - 81810000 - STW
-  00A8 - 80810004 - STW
-  00AC - 80A10008 - STW
-  00B0 - 80C1000C - STW
-  00B4 - 80E10010 - STW
-  00B8 - 81010014 - STW
-  00BC - 50030000 - CMPWI
-  00C0 - A4000003 - BNE
-  00C4 - 40600030 - ADDI
-  00C8 - C7FFFFEC - BL
-  00CC - C0000012 - B
-  00D0 - 40810018 - ADDI
-  00D4 - 40C00000 - ADDI
-  00D8 - 4100000A - ADDI
-  00DC - 10E34000 - DIVW
-  00E0 - 14A34000 - MODW
-  00E4 - 40A50030 - ADDI
-  00E8 - 84A40000 - STB
-  00EC - 40840001 - ADDI
-  00F0 - 40C60001 - ADDI
-  00F4 - 40670000 - ADDI
-  00F8 - 50030000 - CMPWI
-  00FC - A7FFFFF6 - BNE
-  0100 - 44840001 - SUBI
-  0104 - 64640000 - LBZ
-  0108 - C7FFFFDC - BL
-  010C - 44C60001 - SUBI
-  0110 - 50060000 - CMPWI
-  0114 - A7FFFFFA - BNE
-  0118 - 61810000 - LWZ
-  011C - 60810004 - LWZ
-  0120 - 60A10008 - LWZ
-  0124 - 60C1000C - LWZ
-  0128 - 60E10010 - LWZ
-  012C - 61010014 - LWZ
-  0130 - 40210028 - ADDI
-  0134 - EC0C0000 - MTLR
-  0138 - C8000000 - BLR
-  013C - CD800000 - MFLR
-  0140 - 4021FFFC - ADDI
-  0144 - 81810000 - STW
-  0148 - 4060000A - ADDI
-  014C - C7FFFFCB - BL
-  0150 - 61810000 - LWZ
-  0154 - 40210004 - ADDI
-  0158 - EC0C0000 - MTLR
-  015C - C8000000 - BLR
-  0160 - 4021FFFC - ADDI
-  0164 - 80E10000 - STW
-  0168 - 38E0FFFF - ADDIS
-  016C - 40E70000 - ADDI
-  0170 - 60670000 - LWZ
-  0174 - 60E10000 - LWZ
-  0178 - 40210004 - ADDI
-  017C - C8000000 - BLR
-  0180 - CD800000 - MFLR
-  0184 - 4021FFF0 - ADDI
-  0188 - 81810000 - STW
-  018C - 80810004 - STW
-  0190 - 80A10008 - STW
-  0194 - 80C1000C - STW
-  0198 - 40C30000 - ADDI
-  019C - 40A30001 - ADDI
-  01A0 - 40800000 - ADDI
-  01A4 - C7FFFFEE - BL
-  01A8 - 5003FFFF - CMPWI
-  01AC - A0000006 - BEQ
-  01B0 - 5003000A - CMPWI
-  01B4 - A0000004 - BEQ
-  01B8 - 84650000 - STB
-  01BC - 40A50001 - ADDI
-  01C0 - 40840001 - ADDI
-  01C4 - C3FFFFF7 - B
-  01C8 - 84860000 - STB
-  01CC - 60C1000C - LWZ
-  01D0 - 60A10008 - LWZ
-  01D4 - 60810004 - LWZ
-  01D8 - 61810000 - LWZ
-  01DC - 40210010 - ADDI
-  01E0 - EC0C0000 - MTLR
-  01E4 - C8000000 - BLR
-  01E8 - CD800000 - MFLR
-  01EC - 44210018 - SUBI
-  01F0 - 81810014 - STW
-  01F4 - 80810010 - STW
-  01F8 - 80A1000C - STW
-  01FC - 80C10008 - STW
-  0200 - 81210004 - STW
-  0204 - 81010000 - STW
-  0208 - 40C00000 - ADDI
-  020C - 41000001 - ADDI
-  0210 - 4080000A - ADDI
-  0214 - C7FFFFD2 - BL
-  0218 - 40A30000 - ADDI
-  021C - 5005FFFF - CMPWI
-  0220 - A0000018 - BEQ
-  0224 - 50050020 - CMPWI
-  0228 - B3FFFFFA - BLE
-  022C - 5005002C - CMPWI
-  0230 - A3FFFFF8 - BEQ
-  0234 - 5005002D - CMPWI
-  0238 - A4000004 - BNE
-  023C - 4100FFFF - ADDI
-  0240 - C7FFFFC7 - BL
-  0244 - 40A30000 - ADDI
-  0248 - C0000004 - B
-  024C - 5005002B - CMPWI
-  0250 - A4000002 - BNE
-  0254 - C7FFFFC2 - BL
-  0258 - 40A30000 - ADDI
-  025C - 45250030 - SUBI
-  0260 - 50090000 - CMPWI
-  0264 - A8000007 - BLT
-  0268 - 50090009 - CMPWI
-  026C - B4000005 - BGT
-  0270 - 0CC62000 - MULLW
-  0274 - 04C64800 - ADD
-  0278 - C7FFFFB9 - BL
-  027C - 40A30000 - ADDI
-  0280 - C3FFFFF6 - B
-  0284 - 50080001 - CMPWI
-  0288 - A4000002 - BNE
-  028C - 40660000 - ADDI
-  0290 - C0000001 - B
-  0294 - 08603000 - SUB
-  0298 - 61010000 - LWZ
-  029C - 61210004 - LWZ
-  02A0 - 60C10008 - LWZ
-  02A4 - 60A1000C - LWZ
-  02A8 - 60810010 - LWZ
-  02AC - 61810014 - LWZ
-  02B0 - 40210018 - ADDI
-  02B4 - EC0C0000 - MTLR
-  02B8 - C8000000 - BLR
-  02BC - CD800000 - MFLR
-  02C0 - 4021FFF8 - ADDI
-  02C4 - 81810000 - STW
-  02C8 - 80810004 - STW
-  02CC - 30030000 - CMPW
-  02D0 - AC000004 - BGE
-  02D4 - 40830000 - ADDI
-  02D8 - 4060002D - ADDI
-  02DC - C7FFFF67 - BL
-  02E0 - 08602000 - SUB
-  02E4 - C7FFFF6D - BL
-  02E8 - 60810004 - LWZ
-  02EC - 61810000 - LWZ
-  02F0 - 40210008 - ADDI
-  02F4 - EC0C0000 - MTLR
-  02F8 - C8000000 - BLR
+  0000 - 406002FC - addi r3, r0, 764
+  0004 - C4000009 - bl 0x002C <print_pstr>
+  0008 - 4060031C - addi r3, r0, 796
+  000C - C400005C - bl 0x0180 <read_pstr>
+  0010 - 40600310 - addi r3, r0, 784
+  0014 - C4000005 - bl 0x002C <print_pstr>
+  0018 - 4060031C - addi r3, r0, 796
+  001C - C4000003 - bl 0x002C <print_pstr>
+  0020 - 40600318 - addi r3, r0, 792
+  0024 - C4000001 - bl 0x002C <print_pstr>
+  0028 - FC000000 - trap
+  002C - CD800000 - mflr r12
+  0030 - 4021FFF4 - addi r1, r1, -12
+  0034 - 81810000 - stw r12, 0(r1)
+  0038 - 80810004 - stw r4, 4(r1)
+  003C - 80A10008 - stw r5, 8(r1)
+  0040 - 64830000 - lbz r4, 0(r3)
+  0044 - 40A30001 - addi r5, r3, 1
+  0048 - 50040000 - cmpwi r4, 0
+  004C - A0000005 - beq 0x0064 <print_pstr_done>
+  0050 - 64650000 - lbz r3, 0(r5)
+  0054 - C4000009 - bl 0x007C <print_char>
+  0058 - 40A50001 - addi r5, r5, 1
+  005C - 44840001 - subi r4, r4, 1
+  0060 - C3FFFFF9 - b 0x0048 <print_pstr_loop>
+  0064 - 60A10008 - lwz r5, 8(r1)
+  0068 - 60810004 - lwz r4, 4(r1)
+  006C - 61810000 - lwz r12, 0(r1)
+  0070 - 4021000C - addi r1, r1, 12
+  0074 - EC0C0000 - mtlr r12
+  0078 - C8000000 - blr
+  007C - 4021FFFC - addi r1, r1, -4
+  0080 - 80E10000 - stw r7, 0(r1)
+  0084 - 38E0FFFF - addis r7, r0, 0xFFFF
+  0088 - 40E70004 - addi r7, r7, 4
+  008C - 80670000 - stw r3, 0(r7)
+  0090 - 60E10000 - lwz r7, 0(r1)
+  0094 - 40210004 - addi r1, r1, 4
+  0098 - C8000000 - blr
+  009C - CD800000 - mflr r12
+  00A0 - 4021FFD8 - addi r1, r1, -40
+  00A4 - 81810000 - stw r12, 0(r1)
+  00A8 - 80810004 - stw r4, 4(r1)
+  00AC - 80A10008 - stw r5, 8(r1)
+  00B0 - 80C1000C - stw r6, 12(r1)
+  00B4 - 80E10010 - stw r7, 16(r1)
+  00B8 - 81010014 - stw r8, 20(r1)
+  00BC - 50030000 - cmpwi r3, 0
+  00C0 - A4000003 - bne 0x00D0 <convert>
+  00C4 - 40600030 - addi r3, r0, 48
+  00C8 - C7FFFFEC - bl 0x007C <print_char>
+  00CC - C0000012 - b 0x0118 <pi_restore>
+  00D0 - 40810018 - addi r4, r1, 24
+  00D4 - 40C00000 - addi r6, r0, 0
+  00D8 - 4100000A - addi r8, r0, 10
+  00DC - 10E34000 - divw r7, r3, r8
+  00E0 - 14A34000 - modw r5, r3, r8
+  00E4 - 40A50030 - addi r5, r5, 48
+  00E8 - 84A40000 - stb r5, 0(r4)
+  00EC - 40840001 - addi r4, r4, 1
+  00F0 - 40C60001 - addi r6, r6, 1
+  00F4 - 40670000 - addi r3, r7, 0
+  00F8 - 50030000 - cmpwi r3, 0
+  00FC - A7FFFFF6 - bne 0x00D8 <convert_loop>
+  0100 - 44840001 - subi r4, r4, 1
+  0104 - 64640000 - lbz r3, 0(r4)
+  0108 - C7FFFFDC - bl 0x007C <print_char>
+  010C - 44C60001 - subi r6, r6, 1
+  0110 - 50060000 - cmpwi r6, 0
+  0114 - A7FFFFFA - bne 0x0100 <output_loop>
+  0118 - 61810000 - lwz r12, 0(r1)
+  011C - 60810004 - lwz r4, 4(r1)
+  0120 - 60A10008 - lwz r5, 8(r1)
+  0124 - 60C1000C - lwz r6, 12(r1)
+  0128 - 60E10010 - lwz r7, 16(r1)
+  012C - 61010014 - lwz r8, 20(r1)
+  0130 - 40210028 - addi r1, r1, 40
+  0134 - EC0C0000 - mtlr r12
+  0138 - C8000000 - blr
+  013C - CD800000 - mflr r12
+  0140 - 4021FFFC - addi r1, r1, -4
+  0144 - 81810000 - stw r12, 0(r1)
+  0148 - 4060000A - addi r3, r0, 10
+  014C - C7FFFFCB - bl 0x007C <print_char>
+  0150 - 61810000 - lwz r12, 0(r1)
+  0154 - 40210004 - addi r1, r1, 4
+  0158 - EC0C0000 - mtlr r12
+  015C - C8000000 - blr
+  0160 - 4021FFFC - addi r1, r1, -4
+  0164 - 80E10000 - stw r7, 0(r1)
+  0168 - 38E0FFFF - addis r7, r0, 0xFFFF
+  016C - 40E70000 - addi r7, r7, 0
+  0170 - 60670000 - lwz r3, 0(r7)
+  0174 - 60E10000 - lwz r7, 0(r1)
+  0178 - 40210004 - addi r1, r1, 4
+  017C - C8000000 - blr
+  0180 - CD800000 - mflr r12
+  0184 - 4021FFF0 - addi r1, r1, -16
+  0188 - 81810000 - stw r12, 0(r1)
+  018C - 80810004 - stw r4, 4(r1)
+  0190 - 80A10008 - stw r5, 8(r1)
+  0194 - 80C1000C - stw r6, 12(r1)
+  0198 - 40C30000 - addi r6, r3, 0
+  019C - 40A30001 - addi r5, r3, 1
+  01A0 - 40800000 - addi r4, r0, 0
+  01A4 - C7FFFFEE - bl 0x0160 <read_char>
+  01A8 - 5003FFFF - cmpwi r3, -1
+  01AC - A0000006 - beq 0x01C8 <read_pstr_done>
+  01B0 - 5003000A - cmpwi r3, 10
+  01B4 - A0000004 - beq 0x01C8 <read_pstr_done>
+  01B8 - 84650000 - stb r3, 0(r5)
+  01BC - 40A50001 - addi r5, r5, 1
+  01C0 - 40840001 - addi r4, r4, 1
+  01C4 - C3FFFFF7 - b 0x01A4 <read_pstr_loop>
+  01C8 - 84860000 - stb r4, 0(r6)
+  01CC - 60C1000C - lwz r6, 12(r1)
+  01D0 - 60A10008 - lwz r5, 8(r1)
+  01D4 - 60810004 - lwz r4, 4(r1)
+  01D8 - 61810000 - lwz r12, 0(r1)
+  01DC - 40210010 - addi r1, r1, 16
+  01E0 - EC0C0000 - mtlr r12
+  01E4 - C8000000 - blr
+  01E8 - CD800000 - mflr r12
+  01EC - 44210018 - subi r1, r1, 24
+  01F0 - 81810014 - stw r12, 20(r1)
+  01F4 - 80810010 - stw r4, 16(r1)
+  01F8 - 80A1000C - stw r5, 12(r1)
+  01FC - 80C10008 - stw r6, 8(r1)
+  0200 - 81210004 - stw r9, 4(r1)
+  0204 - 81010000 - stw r8, 0(r1)
+  0208 - 40C00000 - addi r6, r0, 0
+  020C - 41000001 - addi r8, r0, 1
+  0210 - 4080000A - addi r4, r0, 10
+  0214 - C7FFFFD2 - bl 0x0160 <read_char>
+  0218 - 40A30000 - addi r5, r3, 0
+  021C - 5005FFFF - cmpwi r5, -1
+  0220 - A0000018 - beq 0x0284 <read_done>
+  0224 - 50050020 - cmpwi r5, 32
+  0228 - B3FFFFFA - ble 0x0214 <skip>
+  022C - 5005002C - cmpwi r5, 44
+  0230 - A3FFFFF8 - beq 0x0214 <skip>
+  0234 - 5005002D - cmpwi r5, 45
+  0238 - A4000004 - bne 0x024C <handle_plus>
+  023C - 4100FFFF - addi r8, r0, -1
+  0240 - C7FFFFC7 - bl 0x0160 <read_char>
+  0244 - 40A30000 - addi r5, r3, 0
+  0248 - C0000004 - b 0x025C <handle_digit>
+  024C - 5005002B - cmpwi r5, 43
+  0250 - A4000002 - bne 0x025C <handle_digit>
+  0254 - C7FFFFC2 - bl 0x0160 <read_char>
+  0258 - 40A30000 - addi r5, r3, 0
+  025C - 45250030 - subi r9, r5, 48
+  0260 - 50090000 - cmpwi r9, 0
+  0264 - A8000007 - blt 0x0284 <read_done>
+  0268 - 50090009 - cmpwi r9, 9
+  026C - B4000005 - bgt 0x0284 <read_done>
+  0270 - 0CC62000 - mullw r6, r6, r4
+  0274 - 04C64800 - add r6, r6, r9
+  0278 - C7FFFFB9 - bl 0x0160 <read_char>
+  027C - 40A30000 - addi r5, r3, 0
+  0280 - C3FFFFF6 - b 0x025C <handle_digit>
+  0284 - 50080001 - cmpwi r8, 1
+  0288 - A4000002 - bne 0x0294 <negative>
+  028C - 40660000 - addi r3, r6, 0
+  0290 - C0000001 - b 0x0298 <ri_restore>
+  0294 - 08603000 - sub r3, r0, r6
+  0298 - 61010000 - lwz r8, 0(r1)
+  029C - 61210004 - lwz r9, 4(r1)
+  02A0 - 60C10008 - lwz r6, 8(r1)
+  02A4 - 60A1000C - lwz r5, 12(r1)
+  02A8 - 60810010 - lwz r4, 16(r1)
+  02AC - 61810014 - lwz r12, 20(r1)
+  02B0 - 40210018 - addi r1, r1, 24
+  02B4 - EC0C0000 - mtlr r12
+  02B8 - C8000000 - blr
+  02BC - CD800000 - mflr r12
+  02C0 - 4021FFF8 - addi r1, r1, -8
+  02C4 - 81810000 - stw r12, 0(r1)
+  02C8 - 80810004 - stw r4, 4(r1)
+  02CC - 30030000 - cmpw r3, r0
+  02D0 - AC000004 - bge 0x02E4 <print_positive>
+  02D4 - 40830000 - addi r4, r3, 0
+  02D8 - 4060002D - addi r3, r0, 45
+  02DC - C7FFFF67 - bl 0x007C <print_char>
+  02E0 - 08602000 - sub r3, r0, r4
+  02E4 - C7FFFF6D - bl 0x009C <print_int>
+  02E8 - 60810004 - lwz r4, 4(r1)
+  02EC - 61810000 - lwz r12, 0(r1)
+  02F0 - 40210008 - addi r1, r1, 8
+  02F4 - EC0C0000 - mtlr r12
+  02F8 - C8000000 - blr
   02FC - 61685713 - .DATA
   0300 - 73692074 - .DATA
   0304 - 756F7920 - .DATA

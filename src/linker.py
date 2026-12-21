@@ -4,7 +4,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from src.isa import DEFAULT_BASE, MEM_SIZE, decode_instruction
+from src.isa import DEFAULT_BASE, MEM_SIZE, format_instruction
 from src.machine.memory import SparseMemory
 from src.translator.object_module import ObjectModule
 
@@ -110,11 +110,15 @@ class Linker:
 
                 image[patch_addr : patch_addr + 4] = word.to_bytes(4, "little")
 
+            symbols_by_addr = {sym_addr: sym_name for sym_name, sym_addr in global_symbols.items()}
+            for sym_name, sym_addr in mod_abs.items():
+                symbols_by_addr[sym_addr] = sym_name
+
             for offset in range(0, len(mod.text_bytes), 4):
                 addr = t_base + offset
                 word = int.from_bytes(image[addr : addr + 4], "little")
-                decoded = decode_instruction(word)
-                listing_lines.append(f"{addr:04X} - {word:08X} - {decoded.opcode.name}")
+                mnemonic = format_instruction(word, addr, symbols_by_addr)
+                listing_lines.append(f"{addr:04X} - {word:08X} - {mnemonic}")
 
         # 6. Листинг для секций .data
         for idx, mod in enumerate(self.modules):
