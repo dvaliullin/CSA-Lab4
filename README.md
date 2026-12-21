@@ -230,7 +230,7 @@
 
 ### Формат микроинструкции и особенности реализации моделирования
 * Управляющая память (`ROM`) имеет 256 ячеек, каждая из которых хранит одну микроинструкцию фиксированной ширины (**48 бит**). Каждая микроинструкция задаёт управляющие сигналы тракта данных (`SALU_A_SEL`, `SALU_B_SEL`, `SALU_OP`, `SRF_SEL`, `SRF_WE`, `VALU_OP`, `VRF_SEL`, `VRF_WE`, `VCNT_RST`, `VCNT_EN`, `PC_SEL`, `PC_EN`, `LR_SEL`, `LR_EN`, `AR_SEL`, `AR_EN`, `IR_EN`, `FLAGS_WE`, `MEM_READ`, `MEM_WRITE`, `MEM_SIZE`, `WDATA_SEL`, `HALT_EN`) и поля секвенсора (`COND_SEL`, `SEQ_OP`, `NEXT_MADDR`).
-* На каждом такте `ControlUnit.step()` считывает `ROM[MPC]` в `MIR`, выполняет микрооперации текущего такта, проверяет условие в `MUX_COND` и через `MUX_MPC` выбирает следующий адрес `MPC` (`FETCH0`, `MPC_INC`, `MAP_ADDR`, `NEXT_MADDR`).
+* На каждом такте `ControlUnit.step()` считывает `ROM[MPC]`, выполняет микрооперации текущего такта, проверяет условие в `MUX_COND` и через `MUX_MPC` выбирает следующий адрес `MPC` (`FETCH0`, `MPC_INC`, `MAP_ADDR`, `NEXT_MADDR`).
 * Память реализована как разреженное 32-битное пространство (`SparseMemory`), ввод-вывод — через буферы `io_input_buffer` и `io_output_buffer`. Останов симуляции происходит при `HALT_EN=1` (`trap`) либо по достижении `--limit`.
 
 #### Структура микроинструкции (48 бит)
@@ -245,36 +245,40 @@
   DataPath / Memory                                     MUX_COND        MUX_MPC      MUX_MPC
 ```
 
-#### Описание полей микроинструкции
+После выборки из `ROM` слово защёлкивается расходится по 4 выходам:
 
-| Группа | Поле | Биты | Допустимые значения и назначение |
-|---|---|---:|---|
-| **Scalar DataPath** | `SALU_A_SEL` | 2 | Левый операнд `SALU`: `NONE (0)`, `RS1`, `PC_OUT` |
-| | `SALU_B_SEL` | 2 | Правый операнд `SALU`: `NONE (0)`, `RS2`, `IR_IMM` |
-| | `SALU_OP` | 5 | Операция `SALU`: `NOP`, `PASS_A`, `PASS_B`, `ADD`, `SUB`, `MUL`, `DIV`, `MOD`, `AND`, `OR`, `XOR`, `LSL`, `LSR`, `ASR`, `CMP`, `CMPL`, `ADDIS` |
-| | `SRF_SEL` | 2 | Источник `MUX_SRF`: `00=SALU_OUT`, `01=RDATA`, `10=RET_ADDR` |
-| | `SRF_WE` | 1 | Разрешение записи в `Scalar RF` (для `r0` игнорируется) |
-| | `FLAGS_WE` | 1 | Разрешение обновления `Flags (Z, N)` |
-| **Flow Control** | `IR_EN` | 1 | Защёлка `IR <= RDATA` |
-| | `PC_SEL` | 2 | Источник `MUX_PC`: `00=PC_PLUS_4`, `01=BRANCH_TARGET`, `10=BLR_TARGET` |
-| | `PC_EN` | 1 | Разрешение записи в `PC` |
-| | `LR_SEL` | 1 | Источник `MUX_LR`: `0=PC_OUT`, `1=RS1` |
-| | `LR_EN` | 1 | Разрешение записи в `LR` |
-| | `AR_SEL` | 2 | Источник `MUX_AR`: `00=PC_OUT`, `01=DATA_ADDR`, `10=AR_PLUS_4` |
-| | `AR_EN` | 1 | Разрешение записи в `AR` |
-| | `HALT_EN` | 1 | Останов симуляции (`trap`) |
-| **Memory** | `MEM_READ` | 1 | Строб чтения из RAM / MMIO (`STDIN_DATA`) |
-| | `MEM_WRITE` | 1 | Строб записи в RAM / MMIO (`STDOUT_DATA`) |
-| | `MEM_SIZE` | 1 | Размер обращения в `Byte Aligner`: `BYTE`, `WORD` |
-| | `WDATA_SEL` | 1 | Источник `MUX_WDATA`: `0=STB_STW_DATA`, `1=SPLITTED_DATA` |
-| **Vector DataPath** | `VALU_OP` | 3 | Операция векторного блока: `NONE`, `VADD`, `VSUB`, `VMUL`, `VDIV`, `VCMP`, `VLD`, `VST` |
-| | `VRF_SEL` | 1 | Источник `MUX_VRF`: `0=VALU_OUT`, `1=PACKED_DATA` |
-| | `VRF_WE` | 1 | Разрешение записи 128 бит во все 4 дорожки `Vector RF` |
-| | `VCNT_RST` | 1 | Сброс счётчика `VCNT <= 0` |
-| | `VCNT_EN` | 1 | Инкремент `VCNT <= (VCNT + 1) mod 4` |
-| **Секвенсор** | `COND_SEL` | 3 | Условие `MUX_COND` (8-в-1): `000=EQ` ($Z$), `001=NE` ($\neg Z$), `010=LT` ($N$), `011=GE` ($\neg N$), `100=LE` ($N \lor Z$), `101=GT` ($\neg N \land \neg Z$), `110=VCNT_LOOP` ($\neg\text{VCNT\_DONE}$), `111=UNCOND` ($1$) |
-| | `SEQ_OP` | 3 | Режим `MUX_MPC`: `FETCH0` (`0x00`), `MPC_INC` (`MPC + 1`), `MAP_ADDR`, `NEXT_MADDR`, `FLAG_STATUS` (`NEXT_MADDR` при `Flag Status = 1`, иначе `MPC + 1`) |
-| | `NEXT_MADDR` | 8 | 8-битный адрес перехода в управляющей памяти `ROM` (`0x00–0xFF`) |
+1. **`Signals` (биты `[47:14]`, 34 бита $\to$ в `DataPath` и `Memory`):**
+   * **Scalar DataPath (`[47:36]`, 12 бит):**
+     * `SALU_A_SEL` (2 бита): `00 = NONE`, `01 = RS1`, `10 = PC_OUT`;
+     * `SALU_B_SEL` (2 бита): `00 = NONE`, `01 = RS2`, `10 = IR_IMM`;
+     * `SALU_OP` (5 бит): код операции АЛУ (`NOP`, `PASS_A`, `PASS_B`, `ADD`..`ADDIS`);
+     * `SRF_SEL` (2 бита): `00 = SALU_OUT`, `01 = RDATA`, `10 = RET_ADDR`;
+     * `SRF_WE` (1 бит): разрешение записи в `Scalar RF`.
+   * **Flow Control (`[35:25]`, 11 бит):**
+     * `FLAGS_WE` (1 бит): обновление регистров `Flags (Z, N)`;
+     * `IR_EN` (1 бит): запись инструкции в `IR`;
+     * `PC_SEL` (2 бита): `00 = PC_PLUS_4`, `01 = BRANCH_TARGET`, `10 = BLR_TARGET`;
+     * `PC_EN` (1 бит): разрешение записи в `PC`;
+     * `LR_SEL` (1 бит): `0 = PC_OUT`, `1 = RS1`;
+     * `LR_EN` (1 бит): разрешение записи в `LR`;
+     * `AR_SEL` (2 бита): `00 = PC_OUT`, `01 = DATA_ADDR`, `10 = AR_PLUS_4`;
+     * `AR_EN` (1 бит): разрешение записи в `AR`;
+     * `HALT_EN` (1 бит): останов симулятора (`trap`).
+   * **Memory (`[24:21]`, 4 бита):**
+     * `MEM_READ` (1 бит), `MEM_WRITE` (1 бит);
+     * `MEM_SIZE` (1 бит): `0 = BYTE`, `1 = WORD`;
+     * `WDATA_SEL` (1 бит): `0 = STB_STW_DATA`, `1 = SPLITTED_DATA`.
+   * **Vector DataPath (`[20:14]`, 7 бит):**
+     * `VALU_OP` (3 бита): `000 = NONE`, `001 = VADD`, `010 = VSUB`, `011 = VMUL`, `100 = VDIV`, `101 = VCMP`, `110 = VLD`, `111 = VST`;
+     * `VRF_SEL` (1 бит): `0 = VALU_OUT`, `1 = PACKED_DATA`;
+     * `VRF_WE` (1 бит): разрешение записи в `Vector RF`;
+     * `VCNT_RST` (1 бит), `VCNT_EN` (1 бит): сброс и инкремент `VCNT`.
+2. **`COND_SEL` (биты `[13:11]`, 3 бита $\to$ в `MUX_COND`):**
+   * `000 = EQ`, `001 = NE`, `010 = LT`, `011 = GE`, `100 = LE`, `101 = GT`, `110 = VCNT_LOOP`, `111 = UNCOND`.
+3. **`SEQ_OP` (биты `[10:8]`, 3 бита $\to$ в `MUX_MPC`):**
+   * `000 = FETCH0` (`0x00`), `001 = MPC_INC` (`MPC + 1`), `010 = MAP_ADDR` (выход `MAP_ROM`), `011 = NEXT_MADDR`, `100 = FLAG_STATUS` (условный выбор между `NEXT_MADDR` и `MPC + 1`).
+4. **`NEXT_MADDR` (биты `[7:0]`, 8 бит $\to$ в `MUX_MPC`):**
+   * Целевой адрес перехода в управляющей памяти `ROM` (`0x00–0xFF`).
 
 #### Пример кодирования команды `add` в `ROM`
 Команда `add` (`Opcode = 0x01`) через `MAP_ROM` переходит на адрес `0x04` и исполняется за два такта (`ADD_EX` и `ADD_WB`):
