@@ -4,10 +4,7 @@ from src.microcode import AluOp
 
 
 class ScalarALU:
-    SALU_OP = "SALU_OP"
-    SALU_OUT = "SALU_OUT"
-
-    def compute(self, op: AluOp, a: int, b: int) -> tuple[int, int | None, int | None]:
+    def execute(self, a: int, b: int, op: AluOp) -> tuple[int, int | None, int | None]:
         res = 0
         flag_z: int | None = None
         flag_n: int | None = None
@@ -54,6 +51,3 @@ class ScalarALU:
             flag_n = 1 if u_a < u_b else 0
 
         return res, flag_z, flag_n
-
-    def execute(self, rs1: int, rs2: int, salu_op: AluOp) -> tuple[int, int | None, int | None]:
-        return self.compute(salu_op, rs1, rs2)

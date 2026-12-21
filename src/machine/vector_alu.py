@@ -2,10 +2,7 @@ from __future__ import annotations
 
 
 class VectorALU:
-    VALU_OP = "VALU_OP"
-    VALU_OUT = "VALU_OUT"
-
-    def compute(self, op: str, v1: list[int], v2: list[int]) -> list[int]:
+    def execute(self, v1: list[int], v2: list[int], op: str) -> list[int]:
         res = [0] * 4
         for lane in range(4):
             a = v1[lane]
@@ -21,6 +18,3 @@ class VectorALU:
             elif op == "VCMP":
                 res[lane] = 0xFFFFFFFF if a == b else 0
         return res
-
-    def execute(self, vrs1: list[int], vrs2: list[int], valu_op: str) -> list[int]:
-        return self.compute(valu_op, vrs1, vrs2)

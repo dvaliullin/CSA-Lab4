@@ -37,31 +37,31 @@ class SaluBSel(Enum):
 
 
 class SrfSel(Enum):
-    SALU_OUT = 0  # 00
-    RDATA = 1  # 01
-    RET_ADDR = 2  # 10
+    SALU_OUT = 0
+    RDATA = 1
+    RET_ADDR = 2
 
 
 class VrfSel(Enum):
-    VALU_OUT = 0  # 0
-    PACKED_DATA = 1  # 1
+    VALU_OUT = 0
+    PACKED_DATA = 1
 
 
 class LrSel(Enum):
-    PC_OUT = 0  # 0
-    RS1 = 1  # 1
+    PC_OUT = 0
+    RS1 = 1
 
 
 class PcSel(Enum):
-    PC_PLUS_4 = 0  # 00
-    BRANCH_TARGET = 1  # 01
-    BLR_TARGET = 2  # 10
+    PC_PLUS_4 = 0
+    BRANCH_TARGET = 1
+    BLR_TARGET = 2
 
 
 class ArSel(Enum):
-    PC_OUT = 0  # 00
-    DATA_ADDR = 1  # 01
-    AR_PLUS_4 = 2  # 10
+    PC_OUT = 0
+    DATA_ADDR = 1
+    AR_PLUS_4 = 2
 
 
 class CondSel(Enum):
@@ -77,13 +77,13 @@ class CondSel(Enum):
 
 
 class MemSize(Enum):
-    BYTE = "BYTE"  # 00
-    WORD = "WORD"  # 10
+    BYTE = "BYTE"
+    WORD = "WORD"
 
 
 class WDataSelect(Enum):
-    STB_STW_DATA = "STB_STW_DATA"  # 0
-    SPLITTED_DATA = "SPLITTED_DATA"  # 1
+    STB_STW_DATA = "STB_STW_DATA"
+    SPLITTED_DATA = "SPLITTED_DATA"
 
 
 class SeqOp(Enum):
@@ -96,7 +96,6 @@ class SeqOp(Enum):
 
 @dataclass(frozen=True)
 class MicroInstruction:
-    # Scalar DataPath
     alu_op: AluOp = AluOp.NOP
     salu_a_sel: SaluASel = SaluASel.NONE
     salu_b_sel: SaluBSel = SaluBSel.NONE
@@ -104,7 +103,6 @@ class MicroInstruction:
     srf_we: bool = False
     flags_we: bool = False
 
-    # Flow Control
     ir_en: bool = False
     pc_en: bool = False
     pc_sel: PcSel = PcSel.PC_PLUS_4
@@ -114,134 +112,27 @@ class MicroInstruction:
     ar_sel: ArSel = ArSel.PC_OUT
     halt_en: bool = False
 
-    # Memory
     mem_read: bool = False
     mem_write: bool = False
     mem_size: MemSize = MemSize.WORD
     wdata_sel: WDataSelect = WDataSelect.STB_STW_DATA
 
-    # Vector DataPath
-    vec_op: str = "NONE"
+    valu_op: str = "NONE"
     vrf_we: bool = False
     vrf_sel: VrfSel = VrfSel.VALU_OUT
-    vcnt_reset: bool = False
-    vcnt_enable: bool = False
+    vcnt_rst: bool = False
+    vcnt_en: bool = False
 
-    # Control Unit Sequencer
     cond_sel: CondSel = CondSel.NONE
     seq_op: SeqOp = SeqOp.MPC_INC
     next_maddr: int = 0
-
-    @property
-    def SALU_OP(self) -> AluOp:
-        return self.alu_op
-
-    @property
-    def SALU_A_SEL(self) -> SaluASel:
-        return self.salu_a_sel
-
-    @property
-    def SALU_B_SEL(self) -> SaluBSel:
-        return self.salu_b_sel
-
-    @property
-    def SRF_SEL(self) -> SrfSel:
-        return self.srf_sel
-
-    @property
-    def SRF_WE(self) -> bool:
-        return self.srf_we
-
-    @property
-    def FLAGS_WE(self) -> bool:
-        return self.flags_we
-
-    @property
-    def IR_EN(self) -> bool:
-        return self.ir_en
-
-    @property
-    def PC_EN(self) -> bool:
-        return self.pc_en
-
-    @property
-    def PC_SEL(self) -> PcSel:
-        return self.pc_sel
-
-    @property
-    def LR_EN(self) -> bool:
-        return self.lr_en
-
-    @property
-    def LR_SEL(self) -> LrSel:
-        return self.lr_sel
-
-    @property
-    def AR_EN(self) -> bool:
-        return self.ar_en
-
-    @property
-    def AR_SEL(self) -> ArSel:
-        return self.ar_sel
-
-    @property
-    def HALT_EN(self) -> bool:
-        return self.halt_en
-
-    @property
-    def VRF_WE(self) -> bool:
-        return self.vrf_we
-
-    @property
-    def VRF_SEL(self) -> VrfSel:
-        return self.vrf_sel
-
-    @property
-    def MEM_READ(self) -> bool:
-        return self.mem_read
-
-    @property
-    def MEM_WRITE(self) -> bool:
-        return self.mem_write
-
-    @property
-    def MEM_SIZE(self) -> MemSize:
-        return self.mem_size
-
-    @property
-    def WDATA_SEL(self) -> WDataSelect:
-        return self.wdata_sel
-
-    @property
-    def VALU_OP(self) -> str:
-        return self.vec_op
-
-    @property
-    def VCNT_EN(self) -> bool:
-        return self.vcnt_enable
-
-    @property
-    def VCNT_RST(self) -> bool:
-        return self.vcnt_reset
-
-    @property
-    def COND_SEL(self) -> CondSel:
-        return self.cond_sel
-
-    @property
-    def SEQ_OP(self) -> SeqOp:
-        return self.seq_op
-
-    @property
-    def NEXT_MADDR(self) -> int:
-        return self.next_maddr
 
 
 def build_control_store() -> tuple[list[MicroInstruction], dict[int, int]]:
     store: list[MicroInstruction] = [MicroInstruction() for _ in range(256)]
     dispatch: dict[int, int] = {}
 
-    # Часть A: Общие циклы (0x00..0x03)
+    # Общие циклы (0x00..0x03)
     store[0x00] = MicroInstruction(
         ar_sel=ArSel.PC_OUT,
         ar_en=True,
@@ -252,14 +143,14 @@ def build_control_store() -> tuple[list[MicroInstruction], dict[int, int]]:
         pc_en=True,
         seq_op=SeqOp.MPC_INC,
     )
-    store[0x01] = MicroInstruction(vcnt_reset=True, seq_op=SeqOp.MAP_ADDR)
+    store[0x01] = MicroInstruction(vcnt_rst=True, seq_op=SeqOp.MAP_ADDR)
     store[0x02] = MicroInstruction(seq_op=SeqOp.FETCH0)
-    dispatch[0x00] = 0x02  # NOP (3 такта)
+    dispatch[0x00] = 0x02
 
     store[0x03] = MicroInstruction(halt_en=True, cond_sel=CondSel.UNCOND, seq_op=SeqOp.FLAG_STATUS, next_maddr=0x03)
-    dispatch[0x3F] = 0x03  # TRAP (3 такта)
+    dispatch[0x3F] = 0x03
 
-    # Часть B: Скалярные команды R-типа (4 такта)
+    # Скалярные команды R-типа
     r_alu = [
         (0x01, 0x04, AluOp.ADD),
         (0x02, 0x06, AluOp.SUB),
@@ -287,7 +178,7 @@ def build_control_store() -> tuple[list[MicroInstruction], dict[int, int]]:
         )
         dispatch[opcode] = base_addr
 
-    # CMPW (0x1A..0x1B) и CMPLW (0x1C..0x1D)
+    # CMPW / CMPLW
     store[0x1A] = MicroInstruction(
         alu_op=AluOp.CMP, salu_a_sel=SaluASel.RS1, salu_b_sel=SaluBSel.RS2, seq_op=SeqOp.MPC_INC
     )
@@ -304,7 +195,7 @@ def build_control_store() -> tuple[list[MicroInstruction], dict[int, int]]:
     )
     dispatch[0x0D] = 0x1C
 
-    # ADDIS / LIS (0x0E) на 0x1E..0x1F
+    # ADDIS / LIS
     store[0x1E] = MicroInstruction(
         alu_op=AluOp.ADDIS, salu_a_sel=SaluASel.RS1, salu_b_sel=SaluBSel.IR_IMM, seq_op=SeqOp.MPC_INC
     )
@@ -318,7 +209,7 @@ def build_control_store() -> tuple[list[MicroInstruction], dict[int, int]]:
     )
     dispatch[0x0E] = 0x1E
 
-    # Часть C: Скалярные команды I-типа (4 такта, 0x20..0x2F)
+    # Скалярные команды I-типа
     i_alu = [
         (0x10, 0x20, AluOp.ADD),
         (0x11, 0x22, AluOp.SUB),
@@ -342,7 +233,7 @@ def build_control_store() -> tuple[list[MicroInstruction], dict[int, int]]:
         )
         dispatch[opcode] = base_addr
 
-    # CMPWI (0x28..0x29)
+    # CMPWI
     store[0x28] = MicroInstruction(
         alu_op=AluOp.CMP, salu_a_sel=SaluASel.RS1, salu_b_sel=SaluBSel.IR_IMM, seq_op=SeqOp.MPC_INC
     )
@@ -351,8 +242,7 @@ def build_control_store() -> tuple[list[MicroInstruction], dict[int, int]]:
     )
     dispatch[0x14] = 0x28
 
-    # Часть D: Скалярный доступ к памяти / MMIO (5 тактов, 0x30..0x3B)
-    # LWZ
+    # LWZ / LBZ / STW / STB
     store[0x30] = MicroInstruction(
         alu_op=AluOp.ADD,
         salu_a_sel=SaluASel.RS1,
@@ -365,7 +255,6 @@ def build_control_store() -> tuple[list[MicroInstruction], dict[int, int]]:
     store[0x32] = MicroInstruction(srf_sel=SrfSel.RDATA, srf_we=True, seq_op=SeqOp.FETCH0)
     dispatch[0x18] = 0x30
 
-    # LBZ
     store[0x33] = MicroInstruction(
         alu_op=AluOp.ADD,
         salu_a_sel=SaluASel.RS1,
@@ -378,7 +267,6 @@ def build_control_store() -> tuple[list[MicroInstruction], dict[int, int]]:
     store[0x35] = MicroInstruction(srf_sel=SrfSel.RDATA, srf_we=True, seq_op=SeqOp.FETCH0)
     dispatch[0x19] = 0x33
 
-    # STW
     store[0x36] = MicroInstruction(
         alu_op=AluOp.ADD,
         salu_a_sel=SaluASel.RS1,
@@ -393,7 +281,6 @@ def build_control_store() -> tuple[list[MicroInstruction], dict[int, int]]:
     store[0x38] = MicroInstruction(seq_op=SeqOp.FETCH0)
     dispatch[0x20] = 0x36
 
-    # STB
     store[0x39] = MicroInstruction(
         alu_op=AluOp.ADD,
         salu_a_sel=SaluASel.RS1,
@@ -408,7 +295,7 @@ def build_control_store() -> tuple[list[MicroInstruction], dict[int, int]]:
     store[0x3B] = MicroInstruction(seq_op=SeqOp.FETCH0)
     dispatch[0x21] = 0x39
 
-    # Часть E: Ветвления, переходы и работа с LR (4-5 тактов, 0x40..0x58)
+    # Ветвления и переходы
     branch_conds = [
         (0x28, CondSel.EQ),
         (0x29, CondSel.NE),
@@ -433,7 +320,6 @@ def build_control_store() -> tuple[list[MicroInstruction], dict[int, int]]:
         seq_op=SeqOp.FETCH0,
     )
 
-    # B (4 такта)
     store[0x4E] = MicroInstruction(
         alu_op=AluOp.ADD, salu_a_sel=SaluASel.PC_OUT, salu_b_sel=SaluBSel.IR_IMM, seq_op=SeqOp.MPC_INC
     )
@@ -447,7 +333,6 @@ def build_control_store() -> tuple[list[MicroInstruction], dict[int, int]]:
     )
     dispatch[0x30] = 0x4E
 
-    # BL (5 тактов)
     store[0x50] = MicroInstruction(lr_sel=LrSel.PC_OUT, lr_en=True, seq_op=SeqOp.MPC_INC)
     store[0x51] = MicroInstruction(
         alu_op=AluOp.ADD, salu_a_sel=SaluASel.PC_OUT, salu_b_sel=SaluBSel.IR_IMM, seq_op=SeqOp.MPC_INC
@@ -462,37 +347,33 @@ def build_control_store() -> tuple[list[MicroInstruction], dict[int, int]]:
     )
     dispatch[0x31] = 0x50
 
-    # BLR (4 такта)
     store[0x53] = MicroInstruction(pc_sel=PcSel.BLR_TARGET, seq_op=SeqOp.MPC_INC)
     store[0x54] = MicroInstruction(pc_sel=PcSel.BLR_TARGET, pc_en=True, seq_op=SeqOp.FETCH0)
     dispatch[0x32] = 0x53
 
-    # MFLR (4 такта)
     store[0x55] = MicroInstruction(srf_sel=SrfSel.RET_ADDR, seq_op=SeqOp.MPC_INC)
     store[0x56] = MicroInstruction(srf_sel=SrfSel.RET_ADDR, srf_we=True, seq_op=SeqOp.FETCH0)
     dispatch[0x33] = 0x55
 
-    # MTLR (4 такта)
     store[0x57] = MicroInstruction(lr_sel=LrSel.RS1, seq_op=SeqOp.MPC_INC)
     store[0x58] = MicroInstruction(lr_sel=LrSel.RS1, lr_en=True, seq_op=SeqOp.FETCH0)
     dispatch[0x3B] = 0x57
 
-    # Часть F: Векторная SIMD-арифметика (4 такта, 0x60..0x69)
-    for opcode, base_addr, vec_op in [
+    # Векторная SIMD-арифметика
+    for opcode, base_addr, valu_op in [
         (0x34, 0x60, "VADD"),
         (0x35, 0x62, "VSUB"),
         (0x36, 0x64, "VMUL"),
         (0x37, 0x66, "VDIV"),
         (0x38, 0x68, "VCMP"),
     ]:
-        store[base_addr] = MicroInstruction(vec_op=vec_op, seq_op=SeqOp.MPC_INC)
+        store[base_addr] = MicroInstruction(valu_op=valu_op, seq_op=SeqOp.MPC_INC)
         store[base_addr + 1] = MicroInstruction(
-            vec_op=vec_op, vrf_sel=VrfSel.VALU_OUT, vrf_we=True, seq_op=SeqOp.FETCH0
+            valu_op=valu_op, vrf_sel=VrfSel.VALU_OUT, vrf_we=True, seq_op=SeqOp.FETCH0
         )
         dispatch[opcode] = base_addr
 
-    # Часть J: Векторная память (7 тактов)
-    # LVX (0x70..0x71)
+    # Векторная память (LVX / STVX)
     store[0x70] = MicroInstruction(
         alu_op=AluOp.ADD,
         salu_a_sel=SaluASel.RS1,
@@ -501,8 +382,8 @@ def build_control_store() -> tuple[list[MicroInstruction], dict[int, int]]:
         ar_en=True,
         mem_read=True,
         mem_size=MemSize.WORD,
-        vec_op="VLD",
-        vcnt_enable=True,
+        valu_op="VLD",
+        vcnt_en=True,
         cond_sel=CondSel.VCNT_LOOP,
         seq_op=SeqOp.FLAG_STATUS,
         next_maddr=0x70,
@@ -510,18 +391,17 @@ def build_control_store() -> tuple[list[MicroInstruction], dict[int, int]]:
     store[0x71] = MicroInstruction(vrf_sel=VrfSel.PACKED_DATA, vrf_we=True, seq_op=SeqOp.FETCH0)
     dispatch[0x39] = 0x70
 
-    # STVX (0x72..0x73)
     store[0x72] = MicroInstruction(
         alu_op=AluOp.ADD,
         salu_a_sel=SaluASel.RS1,
         salu_b_sel=SaluBSel.IR_IMM,
         ar_sel=ArSel.DATA_ADDR,
         ar_en=True,
-        vec_op="VST",
+        valu_op="VST",
         mem_write=True,
         mem_size=MemSize.WORD,
         wdata_sel=WDataSelect.SPLITTED_DATA,
-        vcnt_enable=True,
+        vcnt_en=True,
         cond_sel=CondSel.VCNT_LOOP,
         seq_op=SeqOp.FLAG_STATUS,
         next_maddr=0x72,

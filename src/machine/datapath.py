@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import Generic, TypeVar
 
 from src.isa import DEFAULT_BASE, STACK_TOP
-from src.machine.memory import Memory, SparseMemory
+from src.machine.memory import Memory
 from src.machine.scalar_alu import ScalarALU
 from src.machine.scalar_rf import ScalarRegisterFile
 from src.machine.vector_alu import VectorALU
@@ -22,16 +22,12 @@ class Mux(Generic[T]):
 
 
 class PCIncrementer:
-    PC_INC = "PC_INC"
-
     @staticmethod
     def add(pc_out: int) -> int:
         return (pc_out + 4) & 0xFFFFFFFF
 
 
 class ARIncrementer:
-    AR_INC = "AR_INC"
-
     @staticmethod
     def add(ar: int) -> int:
         return (ar + 4) & 0xFFFFFFFF
@@ -96,6 +92,9 @@ class DataPath:
         self.data_addr = 0
         self.branch_target = 0
 
+    def vcnt_done(self) -> bool:
+        return self.vcnt == 3
+
     def select_salu_a(self, sel: SaluASel, rs1_val: int) -> int:
         return self.mux_salu_a.select(
             sel,
@@ -149,17 +148,6 @@ class DataPath:
             self.pc,
         )
 
-    def select_ar_in(self, sel: ArSel) -> int:
-        return self.mux_ar.select(
-            sel,
-            {
-                ArSel.PC_OUT: self.pc,
-                ArSel.DATA_ADDR: self.data_addr,
-                ArSel.AR_PLUS_4: self.ar_inc.add(self.ar),
-            },
-            self.pc,
-        )
-
     def select_pc_in(self, sel: PcSel) -> int:
         return self.mux_pc.select(
             sel,
@@ -171,98 +159,13 @@ class DataPath:
             self.pc,
         )
 
-    @property
-    def vcnt_done(self) -> bool:
-        return self.vcnt == 3
-
-    @property
-    def PC(self) -> int:
-        return self.pc
-
-    @PC.setter
-    def PC(self, value: int) -> None:
-        self.pc = value & 0xFFFFFFFF
-
-    @property
-    def AR(self) -> int:
-        return self.ar
-
-    @AR.setter
-    def AR(self, value: int) -> None:
-        self.ar = value & 0xFFFFFFFF
-
-    @property
-    def IR(self) -> int:
-        return self.ir
-
-    @IR.setter
-    def IR(self, value: int) -> None:
-        self.ir = value & 0xFFFFFFFF
-
-    @property
-    def LR(self) -> int:
-        return self.lr
-
-    @LR.setter
-    def LR(self, value: int) -> None:
-        self.lr = value & 0xFFFFFFFF
-
-    @property
-    def VCNT(self) -> int:
-        return self.vcnt
-
-    @property
-    def VCNT_DONE(self) -> bool:
-        return self.vcnt_done
-
-    @property
-    def FLAGS_Z(self) -> int:
-        return self.flag_z
-
-    @property
-    def FLAGS_N(self) -> int:
-        return self.flag_n
-
-    @property
-    def RS1(self) -> int:
-        return self.rs1
-
-    @property
-    def RS2(self) -> int:
-        return self.rs2
-
-    @property
-    def IR_IMM(self) -> int:
-        return self.ir_imm
-
-    @property
-    def RDATA(self) -> int:
-        return self.rdata
-
-    @property
-    def WDATA(self) -> int:
-        return self.wdata
-
-    @property
-    def SALU_OUT(self) -> int:
-        return self.salu_out
-
-    @property
-    def VALU_OUT(self) -> list[int]:
-        return list(self.valu_out)
-
-    @property
-    def DATA_ADDR(self) -> int:
-        return self.data_addr
-
-    @property
-    def BRANCH_TARGET(self) -> int:
-        return self.branch_target
-
-    @property
-    def regs(self) -> list[int]:
-        return list(self.srf.get_all())
-
-    @property
-    def memory(self) -> SparseMemory:
-        return self.mem.raw_mem
+    def select_ar_in(self, sel: ArSel) -> int:
+        return self.mux_ar.select(
+            sel,
+            {
+                ArSel.PC_OUT: self.pc,
+                ArSel.DATA_ADDR: self.data_addr,
+                ArSel.AR_PLUS_4: self.ar_inc.add(self.ar),
+            },
+            self.pc,
+        )

@@ -70,11 +70,6 @@ class MemoryTarget(Enum):
 
 
 class MemoryAddressDecoder:
-    MEM_ADDR = "MEM_ADDR"
-    MEM_READ = "MEM_READ"
-    MEM_WRITE = "MEM_WRITE"
-    MEM_SEL = "MEM_SEL"
-
     @staticmethod
     def decode(mem_addr: int) -> MemoryTarget:
         clean_addr = mem_addr & 0xFFFFFFFF
@@ -85,12 +80,7 @@ class MemoryAddressDecoder:
         return MemoryTarget.RAM
 
 
-AddressDecoder = MemoryAddressDecoder
-
-
 class ByteAligner:
-    MEM_SIZE = "MEM_SIZE"
-
     @staticmethod
     def word_address(addr: int) -> int:
         return addr & 0xFFFFFFFC
@@ -109,8 +99,6 @@ class ByteAligner:
 
 
 class MuxWData:
-    WDATA_SEL = "WDATA_SEL"
-
     @staticmethod
     def select(stb_stw_data: int, splitted_data: int, wdata_sel: WDataSelect) -> int:
         return stb_stw_data if wdata_sel is WDataSelect.STB_STW_DATA else (splitted_data & 0xFFFFFFFF)
@@ -133,8 +121,7 @@ class Memory:
         self.wdata = 0
         self.mem_sel: MemoryTarget = MemoryTarget.RAM
 
-    def read(self, addr: int, byte: bool = False, mem_size: MemSize | None = None) -> int:
-        size = mem_size if mem_size is not None else (MemSize.BYTE if byte else MemSize.WORD)
+    def read(self, addr: int, mem_size: MemSize = MemSize.WORD) -> int:
         self.addr = addr & 0xFFFFFFFF
         self.mem_sel = self.address_decoder.decode(self.addr)
 
@@ -149,28 +136,26 @@ class Memory:
             self.rdata = 0xFFFFFFFF
             return self.rdata
 
-        if size is MemSize.BYTE:
+        if mem_size is MemSize.BYTE:
             raw_val = self.raw_mem[self.byte_aligner.byte_address(self.addr)]
         else:
             aligned = self.byte_aligner.word_address(self.addr)
             raw_val = int.from_bytes(self.raw_mem[aligned : aligned + 4], "little", signed=False)
-        self.rdata = self.byte_aligner.align_read(raw_val, size)
+        self.rdata = self.byte_aligner.align_read(raw_val, mem_size)
         return self.rdata
 
     def write(
         self,
         addr: int,
         val: int,
-        byte: bool = False,
-        mem_size: MemSize | None = None,
+        mem_size: MemSize = MemSize.WORD,
         wdata_sel: WDataSelect = WDataSelect.STB_STW_DATA,
         splitted_data: int = 0,
     ) -> None:
-        size = mem_size if mem_size is not None else (MemSize.BYTE if byte else MemSize.WORD)
         self.addr = addr & 0xFFFFFFFF
         self.mem_sel = self.address_decoder.decode(self.addr)
 
-        stb_stw_data = self.byte_aligner.align_write_scalar(val, size)
+        stb_stw_data = self.byte_aligner.align_write_scalar(val, mem_size)
         src_split = splitted_data if wdata_sel is WDataSelect.SPLITTED_DATA else val
         self.wdata = self.mux_wdata.select(stb_stw_data, src_split, wdata_sel)
 
@@ -182,7 +167,7 @@ class Memory:
             logger.debug("OUTPUT: '%s' (%d) to port 0x%08X | buffer: '%s'", char_repr, b_val, self.addr, curr_out)
             return
 
-        if size is MemSize.BYTE:
+        if mem_size is MemSize.BYTE:
             self.raw_mem[self.byte_aligner.byte_address(self.addr)] = self.wdata & 0xFF
         else:
             aligned = self.byte_aligner.word_address(self.addr)
