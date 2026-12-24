@@ -33,24 +33,6 @@ class ARIncrementer:
         return (ar + 4) & 0xFFFFFFFF
 
 
-class Splitter:
-    @staticmethod
-    def split(vrs1: list[int], word_sel: int) -> int:
-        return vrs1[word_sel & 0x03] & 0xFFFFFFFF
-
-
-class Packer:
-    def __init__(self) -> None:
-        self._buffer: list[int] = [0, 0, 0, 0]
-
-    def reset(self) -> None:
-        self._buffer = [0, 0, 0, 0]
-
-    def pack(self, word_sel: int, rdata: int) -> list[int]:
-        self._buffer[word_sel & 0x03] = rdata & 0xFFFFFFFF
-        return list(self._buffer)
-
-
 class DataPath:
     def __init__(self) -> None:
         self.srf: ScalarRegisterFile = ScalarRegisterFile()
@@ -59,14 +41,11 @@ class DataPath:
         self.salu: ScalarALU = ScalarALU()
         self.valu: VectorALU = VectorALU()
         self.mem: Memory = Memory()
-        self.splitter: Splitter = Splitter()
-        self.packer: Packer = Packer()
 
         self.pc: int = DEFAULT_BASE
         self.ar: int = 0
         self.ir: int = 0
         self.lr: int = 0
-        self.vcnt: int = 0
         self.flag_z: int = 0
         self.flag_n: int = 0
         self.pc_inc = PCIncrementer()
@@ -76,6 +55,7 @@ class DataPath:
         self.mux_salu_a: Mux[int] = Mux("MUX_SALU_A")
         self.mux_salu_b: Mux[int] = Mux("MUX_SALU_B")
         self.mux_vrf: Mux[list[int]] = Mux("MUX_VRF")
+        self.mux_vout: Mux[int] = Mux("MUX_VOUT")
         self.mux_lr: Mux[int] = Mux("MUX_LR")
         self.mux_pc: Mux[int] = Mux("MUX_PC")
         self.mux_ar: Mux[int] = Mux("MUX_AR")
@@ -87,13 +67,9 @@ class DataPath:
         self.ir_imm = 0
         self.salu_out = 0
         self.valu_out: list[int] = [0, 0, 0, 0]
-        self.packed_data: list[int] = [0, 0, 0, 0]
-        self.splitted_data = 0
+        self.vout_word = 0
         self.data_addr = 0
         self.branch_target = 0
-
-    def vcnt_done(self) -> bool:
-        return self.vcnt == 3
 
     def select_salu_a(self, sel: SaluASel, rs1_val: int) -> int:
         return self.mux_salu_a.select(
@@ -133,9 +109,16 @@ class DataPath:
             sel,
             {
                 VrfSel.VALU_OUT: self.valu_out,
-                VrfSel.PACKED_DATA: self.packed_data,
+                VrfSel.RDATA: [self.rdata, self.rdata, self.rdata, self.rdata],
             },
             self.valu_out,
+        )
+
+    def select_vout(self, vout_sel: int, vrs2: list[int]) -> int:
+        return self.mux_vout.select(
+            vout_sel & 0x03,
+            {0: vrs2[0], 1: vrs2[1], 2: vrs2[2], 3: vrs2[3]},
+            vrs2[0],
         )
 
     def select_lr_in(self, sel: LrSel, rs1_val: int) -> int:

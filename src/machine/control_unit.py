@@ -4,14 +4,7 @@ import logging
 
 from src.isa import Opcode, decode_instruction
 from src.machine.datapath import DataPath
-from src.microcode import (
-    ArSel,
-    CondSel,
-    MicroInstruction,
-    SeqOp,
-    WDataSelect,
-    build_control_store,
-)
+from src.microcode import CondSel, MicroInstruction, WDataSelect, build_control_store
 
 logger = logging.getLogger("machine")
 
@@ -43,29 +36,11 @@ class MPCIncrementer:
         return (mpc + 1) & 0xFF
 
 
-class MuxMPC:
-    @staticmethod
-    def select(seq_op: SeqOp, next_maddr: int, mapped: int, mpc_inc: int, flag_status: bool) -> int:
-        if seq_op is SeqOp.NEXT_MADDR:
-            return next_maddr
-        if seq_op is SeqOp.MPC_INC:
-            return mpc_inc
-        if seq_op is SeqOp.MAP_ADDR:
-            return mapped
-        if seq_op is SeqOp.FETCH0:
-            return 0
-        if seq_op is SeqOp.FLAG_STATUS:
-            return next_maddr if flag_status else mpc_inc
-        return mpc_inc
-
-
 class MuxCond:
     @staticmethod
-    def select(cond_sel: CondSel, z: int, n: int, vcnt_done: bool) -> bool:
+    def select(cond_sel: CondSel, z: int, n: int) -> bool:
         if cond_sel is CondSel.UNCOND:
             return True
-        if cond_sel is CondSel.VCNT_LOOP:
-            return not vcnt_done
         if cond_sel is CondSel.EQ:
             return z == 1
         if cond_sel is CondSel.NE:
@@ -88,7 +63,6 @@ class ControlUnit:
         self.rom = MicroProgramROM(control_store)
         self.map_rom = MapROM(dispatch_table)
         self.mpc_inc = MPCIncrementer()
-        self.mux_mpc = MuxMPC()
         self.mux_cond = MuxCond()
         self.mpc: int = 0
         self.tick_count: int = 0
@@ -136,10 +110,10 @@ class ControlUnit:
 
         was_in_lib = bool(self._lib_call_stack)
 
-        # 2. Декодирование IR, проверка условия и чтение SRF
+        # 2. Декодирование IR, MUX_COND и чтение SRF
         decoded = decode_instruction(self.dp.ir)
         self.dp.ir_imm = decoded.imm
-        flag_status = self.mux_cond.select(uop.cond_sel, self.dp.flag_z, self.dp.flag_n, self.dp.vcnt_done())
+        flag_status = self.mux_cond.select(uop.cond_sel, self.dp.flag_z, self.dp.flag_n)
 
         rs1_val = self.dp.srf.read_port_1(decoded.rs1)
         rs2_sel = decoded.rd if (uop.mem_write and uop.wdata_sel is WDataSelect.STB_STW_DATA) else decoded.rs2
@@ -162,40 +136,34 @@ class ControlUnit:
 
         # 4. AR и чтение памяти
         if uop.ar_en:
-            ar_sel = uop.ar_sel
-            if uop.valu_op in ("VLD", "VST"):
-                ar_sel = ArSel.DATA_ADDR if self.dp.vcnt == 0 else ArSel.AR_PLUS_4
-            self.dp.ar = self.dp.select_ar_in(ar_sel) & 0xFFFFFFFF
+            self.dp.ar = self.dp.select_ar_in(uop.ar_sel) & 0xFFFFFFFF
 
         if uop.mem_read:
             self.dp.rdata = self.dp.mem.read(self.dp.ar, mem_size=uop.mem_size)
             if uop.ir_en:
                 self.dp.ir = self.dp.rdata & 0xFFFFFFFF
 
-        # 5. Vector DataPath и запись памяти
+        # 5. Vector DataPath (VALU / MUX_VRF / MUX_VOUT) и запись памяти
         if uop.valu_op in ("VADD", "VSUB", "VMUL", "VDIV", "VCMP"):
             v1 = self.dp.vrf.read_port_1(decoded.vs1)
             v2 = self.dp.vrf.read_port_2(decoded.vs2)
             self.dp.valu_out = self.dp.valu.execute(v1, v2, uop.valu_op)
-        elif uop.valu_op == "VLD":
-            self.dp.packed_data = self.dp.packer.pack(self.dp.vcnt, self.dp.rdata)
-        elif uop.valu_op == "VST":
-            vrs1 = self.dp.vrf.read_port_1(decoded.vd)
-            self.dp.splitted_data = self.dp.splitter.split(vrs1, self.dp.vcnt)
 
         if uop.vrf_we:
             vrf_wb = self.dp.select_vrf_wb(uop.vrf_sel)
-            self.dp.vrf.write_back(decoded.vd, vrf_wb, True)
+            self.dp.vrf.write_back(decoded.vd, vrf_wb, uop.vrf_we)
 
         if uop.mem_write:
             if uop.wdata_sel is WDataSelect.SPLITTED_DATA:
-                self.dp.wdata = self.dp.splitted_data
+                vrs2 = self.dp.vrf.read_port_2(decoded.vd)
+                self.dp.vout_word = self.dp.select_vout(uop.vout_sel, vrs2)
+                self.dp.wdata = self.dp.vout_word
                 self.dp.mem.write(
                     self.dp.ar,
                     0,
                     mem_size=uop.mem_size,
                     wdata_sel=WDataSelect.SPLITTED_DATA,
-                    splitted_data=self.dp.splitted_data,
+                    splitted_data=self.dp.vout_word,
                 )
             else:
                 self.dp.wdata = rs2_val
@@ -207,12 +175,6 @@ class ControlUnit:
                 )
 
         # 6. Обновление регистров по фронту такта
-        if uop.vcnt_rst:
-            self.dp.vcnt = 0
-            self.dp.packer.reset()
-        elif uop.vcnt_en:
-            self.dp.vcnt = (self.dp.vcnt + 1) & 0x03
-
         if uop.srf_we:
             srf_wb = self.dp.select_srf_wb(uop.srf_sel)
             self.dp.srf.write_back(decoded.rd, srf_wb, True)
@@ -272,15 +234,14 @@ class ControlUnit:
                     non_zero_vecs,
                 )
 
-        # 8. Выбор следующего адреса микропрограммы (MUX_MPC)
-        mapped = self.map_rom.lookup(log_decoded.opcode)
-        if uop.seq_op is SeqOp.MAP_ADDR and log_decoded.opcode is not Opcode.TRAP:
+        # 8. Секвенсор: MUX_BR (2-в-1) -> MUX_MPC (2-в-1, SEQ_OP) -> MPC (сброс MPC_RST)
+        if uop.seq_op and log_decoded.opcode is not Opcode.TRAP:
             self.instruction_count += 1
 
-        self.mpc = self.mux_mpc.select(
-            uop.seq_op,
-            uop.next_maddr,
-            mapped,
-            self.mpc_inc.increment(self.mpc),
-            flag_status,
-        )
+        if uop.mpc_rst:
+            self.mpc = 0
+        elif uop.seq_op:
+            self.mpc = self.map_rom.lookup(log_decoded.opcode)
+        else:
+            mpc_inc = self.mpc_inc.increment(self.mpc)
+            self.mpc = uop.next_maddr if flag_status else mpc_inc

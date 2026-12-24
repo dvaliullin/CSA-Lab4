@@ -5,9 +5,10 @@ class VectorAddressDecoder:
     def __init__(self, num_regs: int = 32) -> None:
         self.num_regs = num_regs
 
-    def decode_write_enables(self, vr_addr: int, vrf_we: bool) -> list[bool]:
+    def decode_write_enables(self, vr_addr: int, vrf_we_mask: int) -> list[int]:
         addr = vr_addr & 0x1F
-        return [vrf_we and i == addr for i in range(self.num_regs)]
+        mask = vrf_we_mask & 0x0F
+        return [mask if i == addr else 0 for i in range(self.num_regs)]
 
 
 class VectorLaneBank:
@@ -37,12 +38,15 @@ class VectorRegisterFile:
         idx = vrs2_sel & 0x1F
         return [lane.read_mux_2(idx) for lane in self._lanes]
 
-    def write_back(self, vr_addr: int, vrf_wb: list[int], vrf_we: bool) -> None:
+    def write_back(self, vr_addr: int, vrf_wb: list[int], vrf_we: int) -> None:
+        if vrf_we == 0:
+            return
         enables = self.address_decoder.decode_write_enables(vr_addr, vrf_we)
-        for idx, en in enumerate(enables):
-            if en:
+        for idx, lane_mask in enumerate(enables):
+            if lane_mask:
                 for lane_idx, lane in enumerate(self._lanes):
-                    lane.write(idx, vrf_wb[lane_idx])
+                    if (lane_mask >> lane_idx) & 1:
+                        lane.write(idx, vrf_wb[lane_idx])
 
     def get_all(self) -> list[list[int]]:
         return [[lane.read_mux_1(idx) for lane in self._lanes] for idx in range(self.address_decoder.num_regs)]
