@@ -113,9 +113,9 @@ class MicroInstruction:
 
     # Vector DataPath
     valu_op: str = "NONE"
-    vrf_we: int = 0  # 4-битная маска записи VRF_WE[3:0] (Lane 0..3)
+    vrf_we: int = 0
     vrf_sel: VrfSel = VrfSel.VALU_OUT
-    vout_sel: int = 0  # 2-битный выбор дорожки MUX_VOUT (0..3)
+    vout_sel: int = 0
 
     # Control Unit Sequencer
     cond_sel: CondSel = CondSel.NONE
@@ -314,7 +314,7 @@ def build_control_store() -> tuple[list[MicroInstruction], dict[int, int]]:
     store[0x58] = MicroInstruction(lr_sel=LrSel.RS1, lr_en=True, mpc_rst=True)
     dispatch[0x3B] = 0x57
 
-    # Часть F: Векторная SIMD-арифметика (4 такта, VRF_WE = 0b1111)
+    # Часть F: Векторная SIMD-арифметика
     for opcode, base_addr, valu_op in [
         (0x34, 0x60, "VADD"),
         (0x35, 0x62, "VSUB"),
@@ -326,7 +326,7 @@ def build_control_store() -> tuple[list[MicroInstruction], dict[int, int]]:
         store[base_addr + 1] = MicroInstruction(valu_op=valu_op, vrf_sel=VrfSel.VALU_OUT, vrf_we=0b1111, mpc_rst=True)
         dispatch[opcode] = base_addr
 
-    # Часть G: Векторная память (6 тактов, без Packer и VCNT)
+    # Часть G: Векторная память (6 тактов)
     # LVX (0x70..0x73)
     store[0x70] = MicroInstruction(
         alu_op=AluOp.ADD,

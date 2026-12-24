@@ -8,24 +8,6 @@ from pathlib import Path
 
 from src.machine.control_unit import ControlUnit
 from src.machine.datapath import DataPath
-from src.machine.memory import Memory
-from src.machine.scalar_alu import ScalarALU
-from src.machine.scalar_rf import ScalarRegisterFile
-from src.machine.vector_alu import VectorALU
-from src.machine.vector_rf import VectorRegisterFile
-
-__all__ = [
-    "ControlUnit",
-    "DataPath",
-    "Memory",
-    "ScalarALU",
-    "ScalarRegisterFile",
-    "VectorALU",
-    "VectorRegisterFile",
-    "collapse_loops",
-    "main",
-    "run_simulation",
-]
 
 _TICK_RE = re.compile(r"TICK:\s+\d+\s+MPC:\s+([0-9A-Fa-f]+)\s+PC:\s+([0-9A-Fa-f]+)")
 _TICK_STATE_RE = re.compile(r"TICK:\s+\d+\s+MPC:\s+[0-9A-Fa-f]+\s+(PC:\s+[0-9A-Fa-f]+.*)$")

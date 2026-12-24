@@ -95,7 +95,7 @@ class InstructionEncoder:
                     module.relocations.append(RelocationEntry(offset, d_str, "ABS16"))
             return ((op.value & 0x3F) << 26) | (target_reg << 21) | (reg(ra_str) << 16) | (d_imm & 0xFFFF)
 
-        # J/B-type условные и безусловные переходы (PC-relative 26-bit word offset)
+        # J/B-type условные и безусловные переходы
         if op in (Opcode.BEQ, Opcode.BNE, Opcode.BLT, Opcode.BGE, Opcode.BLE, Opcode.BGT, Opcode.B, Opcode.BL):
             if len(args) != 1:
                 raise ValueError(f"{mnemonic} expects a single label operand")

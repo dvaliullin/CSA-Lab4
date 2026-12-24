@@ -5,18 +5,8 @@ import sys
 from pathlib import Path
 
 from src.translator.encoder import InstructionEncoder, _is_int_literal
-from src.translator.object_module import ObjectModule, RelocationEntry, SectionItem
+from src.translator.object_module import ObjectModule, SectionItem
 from src.translator.preprocessor import Preprocessor
-
-__all__ = [
-    "Assembler",
-    "InstructionEncoder",
-    "ObjectModule",
-    "Preprocessor",
-    "RelocationEntry",
-    "SectionItem",
-    "main",
-]
 
 
 def _decode_pstr(raw_content: str, mnemonic: str) -> str:

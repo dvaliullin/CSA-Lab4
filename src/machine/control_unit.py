@@ -90,7 +90,7 @@ class ControlUnit:
         if self.halted:
             return
 
-        # 1. Чтение микрокоманды напрямую из комбинационного ROM
+        # 1. Чтение микрокоманды из ROM
         uop = self.rom.read(self.mpc)
         self.tick_count += 1
 
@@ -101,7 +101,6 @@ class ControlUnit:
             logger.info("output_buffer: %r", final_str)
             return
 
-        # Вход в код внешнего (библиотечного) модуля на такте FETCH до инкремента PC
         if self.mpc == 0x00 and not self._lib_call_stack and self._is_library_addr(self.dp.pc):
             func_name = self.addr_to_symbol.get(self.dp.pc, f"sub_0x{self.dp.pc:04X}")
             self._lib_call_stack.append(func_name)
@@ -185,7 +184,6 @@ class ControlUnit:
         if uop.pc_en:
             self.dp.pc = self.dp.select_pc_in(uop.pc_sel) & 0xFFFFFFFF
 
-        # Отслеживание вложенных BL и возвратов BLR внутри библиотечного кода
         if self._lib_call_stack and uop.pc_en:
             if decoded.opcode == Opcode.BL:
                 nested_name = self.addr_to_symbol.get(self.dp.pc, f"sub_0x{self.dp.pc:04X}")
@@ -196,7 +194,7 @@ class ControlUnit:
                     r3_raw = self.dp.srf.read_port_1(3)
                     logger.debug("RETURN: %s -> r3=%d (0x%X)", finished, _to_signed32(r3_raw), r3_raw)
 
-        # 7. Логирование состояния (вне библиотек и только при изменении состояния)
+        # 7. Логирование состояния
         log_decoded = decode_instruction(self.dp.ir) if uop.ir_en else decoded
         if not was_in_lib and not self._lib_call_stack:
             regs_all = self.dp.srf.get_all()
@@ -234,7 +232,7 @@ class ControlUnit:
                     non_zero_vecs,
                 )
 
-        # 8. Секвенсор: MUX_BR (2-в-1) -> MUX_MPC (2-в-1, SEQ_OP) -> MPC (сброс MPC_RST)
+        # 8. Секвенсор: MUX_BR (2-в-1) -> MUX_MPC (2-в-1) -> MPC (сброс MPC_RST)
         if uop.seq_op and log_decoded.opcode is not Opcode.TRAP:
             self.instruction_count += 1
 

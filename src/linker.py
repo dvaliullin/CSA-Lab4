@@ -53,7 +53,7 @@ class Linker:
         self.base_addr = text_bases[0] if text_bases else self.default_base
         self.end_addr = current_addr
 
-        # 3. Вычисляем абсолютные адреса символов и собираем глобальные символы
+        # 3. Вычисляем абсолютные адреса символов
         for idx, mod in enumerate(self.modules):
             mod_abs: dict[str, int] = {}
             for sym, off in mod.symbols.items():
